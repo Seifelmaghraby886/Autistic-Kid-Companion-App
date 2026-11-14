@@ -370,6 +370,25 @@ class ARIAShell(QWidget):
         top.addWidget(self._presence_lbl)
         top.addSpacing(10)
 
+        # Parent-only: switch / add / delete child profiles (PIN-gated in
+        # main.py). The robot boots straight past the picker, so this is the
+        # way back to it.
+        profiles_btn = QPushButton("👨‍👩‍👧")
+        profiles_btn.setCursor(Qt.PointingHandCursor)
+        profiles_btn.setFixedSize(52, 42)
+        profiles_btn.setToolTip("Switch child (parent PIN)")
+        profiles_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: rgba(122,140,170,0.14); color: {COLORS['text_light']};
+                border: 1.5px solid rgba(122,140,170,0.35); border-radius: 14px;
+                font-size: 18px;
+            }}
+            QPushButton:hover {{ background: rgba(122,140,170,0.30); }}
+        """)
+        profiles_btn.clicked.connect(lambda: self.navigate.emit("profiles"))
+        top.addWidget(profiles_btn)
+        top.addSpacing(8)
+
         gear_btn = QPushButton("⚙  Setup")
         gear_btn.setCursor(Qt.PointingHandCursor)
         gear_btn.setFixedHeight(42)

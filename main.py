@@ -427,13 +427,48 @@ class ARIAMainWindow(QMainWindow):
         self._safe_navigate(make)
 
     def _on_child_selected(self, child_id):
-        self._child_id = child_id
         try:
             from core.child_context import get_context
-            get_context().set_child(child_id)
+            ctx = get_context()
         except Exception:
-            pass
+            ctx = None
+
+        if child_id != self._child_id:
+            # Save the outgoing child's day before the context resets.
+            if ctx is not None:
+                try:
+                    ctx.consolidate_to_memory()
+                except Exception:
+                    pass
+            # The engines were built for the previous child (name, language,
+            # memory, camera settings) — rebuild them for the new one.
+            for attr in ("_conversation", "_emotion_monitor", "_face_input"):
+                eng = getattr(self, attr, None)
+                if eng is not None:
+                    try:
+                        eng.shutdown()
+                    except Exception:
+                        pass
+                    setattr(self, attr, None)
+
+        self._child_id = child_id
+        if ctx is not None:
+            ctx.set_child(child_id)
         self._show_shell()
+
+    def _show_profiles(self):
+        """Parent-only profile picker (switch / add children), PIN-gated."""
+        if self._parent_id:
+            try:
+                from ui.parent_dashboard import PINDialog
+                from PySide6.QtWidgets import QDialog
+                dlg = PINDialog(self._parent_id, self)
+                if dlg.exec() != QDialog.Accepted or not dlg.is_verified():
+                    return
+            except Exception:
+                traceback.print_exc()
+                return
+        self._show_welcome_back()
 
     def _ensure_conversation(self):
         """Create the persistent ARIA OS voice engine once a child is active."""
@@ -573,6 +608,7 @@ class ARIAMainWindow(QMainWindow):
             "shell":      self._show_shell,
             "dashboard":  self._show_dashboard,
             "providers":  self._show_provider_center,
+            "profiles":   self._show_profiles,
         }
         fn = nav_map.get(destination)
         if fn:
@@ -976,7 +1012,27 @@ class ARIAMainWindow(QMainWindow):
         super().closeEvent(event)
 
 
+_instance_lock = None  # held for the whole process lifetime
+
+
+def _already_running() -> bool:
+    """True if another Wanees process holds the instance lock.
+
+    On the robot the app autostarts at boot; launching it again by hand
+    would run two copies against one database and one camera.
+    """
+    global _instance_lock
+    from PySide6.QtCore import QLockFile, QDir
+    _instance_lock = QLockFile(QDir.temp().absoluteFilePath("wanees.lock"))
+    _instance_lock.setStaleLockTime(0)  # a crashed run never blocks the next
+    return not _instance_lock.tryLock(200)
+
+
 def main():
+    if _already_running():
+        print("Wanees is already running — not starting a second copy.")
+        return
+
     # Pre-initialize pygame mixer ON MAIN THREAD before Qt starts
     try:
         import pygame

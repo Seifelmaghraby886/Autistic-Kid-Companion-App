@@ -59,3 +59,5 @@ ruflo/
 
 .env
 ruvector.db
+database/aria.db-wal
+database/aria.db-shm

@@ -7,6 +7,9 @@ import sqlite3
 import hashlib
 import json
 import os
+import functools
+import threading
+import types
 from datetime import datetime
 from pathlib import Path
 
@@ -14,11 +17,49 @@ from pathlib import Path
 DB_PATH = Path(__file__).parent / "aria.db"
 
 
+# Connections opened during the current db_manager call, per thread — lets
+# _closes_leaked_connections release ones a failed write left open.
+_tls = threading.local()
+
+
 def get_connection():
-    conn = sqlite3.connect(str(DB_PATH))
+    # timeout: wait for another writer instead of failing after 5 s — writes
+    # to a Raspberry Pi SD card are slow and several threads log in parallel.
+    conn = sqlite3.connect(str(DB_PATH), timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    opened = getattr(_tls, "opened", None)
+    if opened is not None:
+        opened.append(conn)
     return conn
+
+
+def _closes_leaked_connections(fn):
+    """Roll back and close any connection fn leaves open.
+
+    The functions below close their connection on success, but an exception
+    between execute() and close() would keep the write lock held until the
+    traceback is freed — and every other write then fails with
+    "database is locked".
+    """
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        outer = getattr(_tls, "opened", None)
+        _tls.opened = []
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            for conn in _tls.opened:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            _tls.opened = outer
+    return wrapper
 
 
 def hash_pin(pin: str) -> str:
@@ -28,6 +69,8 @@ def hash_pin(pin: str) -> str:
 def init_database():
     """Create all tables if they don't exist."""
     conn = get_connection()
+    # WAL: readers never block the writer and vice versa (persists in the file).
+    conn.execute("PRAGMA journal_mode=WAL")
     c = conn.cursor()
 
     c.executescript("""
@@ -547,6 +590,14 @@ def set_setting(key, value):
     conn.commit()
     conn.close()
 
+
+# Every public function gets the leaked-connection guard. get_connection is
+# excluded: its caller owns the connection it returns.
+for _name, _obj in list(globals().items()):
+    if (isinstance(_obj, types.FunctionType) and _obj.__module__ == __name__
+            and _name not in ("get_connection", "hash_pin",
+                              "_closes_leaked_connections")):
+        globals()[_name] = _closes_leaked_connections(_obj)
 
 # Initialize on import
 init_database()

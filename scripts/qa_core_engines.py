@@ -17,6 +17,13 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
+# Tests run against the real DB: use a child that exists right now.
+import database.db_manager as _db
+_kids = _db.get_all_children()
+if not _kids:
+    raise SystemExit("no child profiles in the database — create one first")
+TEST_CHILD = _kids[0]["child_id"]
+
 from PySide6.QtWidgets import QApplication  # noqa: E402
 app = QApplication.instance() or QApplication([])
 
@@ -74,7 +81,7 @@ check("gesture: jitter → none", g is None, f"got {g!r} {dbg}")
 from core.scan_mode import ScanController  # noqa: E402
 
 spoken, selected = [], []
-sc = ScanController(child_id=3, speak_fn=lambda t: spoken.append(t))
+sc = ScanController(child_id=TEST_CHILD, speak_fn=lambda t: spoken.append(t))
 sc.start([("Talk", "talk"), ("Games", "games"), ("Calm", "calm")],
          on_select=lambda v: selected.append(v), window_ms=60000)
 check("scan: starts active + speaks first option",
@@ -87,7 +94,7 @@ check("scan: stops after selection", not sc.is_active())
 
 # voice yes path
 spoken.clear(); selected.clear()
-sc2 = ScanController(child_id=3, speak_fn=lambda t: spoken.append(t))
+sc2 = ScanController(child_id=TEST_CHILD, speak_fn=lambda t: spoken.append(t))
 sc2.start([("A", "a"), ("B", "b")], on_select=lambda v: selected.append(v),
           window_ms=60000)
 sc2.on_voice("yes")
@@ -118,7 +125,7 @@ from core.child_context import ChildContext  # noqa: E402
 import database.db_manager as db  # noqa: E402
 
 ctx = ChildContext()
-ctx.set_child(3)
+ctx.set_child(TEST_CHILD)
 
 ctx.record_emotion("sad", source="test")
 ctx.record_emotion("sad", source="test")
@@ -135,7 +142,7 @@ check("context: summary mentions visit + activity",
 tok_before = ctx.tokens()
 ctx.award_tokens(2, "qa test")
 check("context: tokens awarded", ctx.tokens() == tok_before + 2)
-db.set_setting("tokens_3", tok_before)  # restore
+db.set_setting(f"tokens_{TEST_CHILD}", tok_before)  # restore
 
 # rule fallback: sad session must suggest calm
 dest, _t, _r = ctx._rule_suggestion()
@@ -161,28 +168,28 @@ if got:
 # prompt builder embeds the session context
 from ai.prompt_builder import build_system_prompt  # noqa: E402
 from core.child_context import get_context  # noqa: E402
-get_context().set_child(3)
+get_context().set_child(TEST_CHILD)
 get_context().record_activity("game:memory", "won")
 p = build_system_prompt({"name": "T", "age": 7, "language": "en"},
                         {}, {}, "happy", "chat", None)
 check("prompt: session context injected", "THIS SESSION" in p and "game:memory" in p)
 
 # ── 7. cross-session memory consolidation ───────────────────────────
-mem_before = (db.get_ai_memory(3) or {}).get("memory_summary") or ""
+mem_before = (db.get_ai_memory(TEST_CHILD) or {}).get("memory_summary") or ""
 ctx2 = ChildContext()
-ctx2.set_child(3)
+ctx2.set_child(TEST_CHILD)
 ctx2.record_activity("game:memory", "won")
 ctx2.record_emotion("happy", "test")
 ctx2.consolidate_to_memory()
-mem_after = (db.get_ai_memory(3) or {}).get("memory_summary") or ""
+mem_after = (db.get_ai_memory(TEST_CHILD) or {}).get("memory_summary") or ""
 check("memory: session digest persisted",
       "game:memory" in mem_after and "mood mostly" in mem_after,
       f"got {mem_after!r}")
 # prompt builder should surface it after restart-simulation
-p2 = build_system_prompt(db.get_child(3) or {"name": "x", "age": 7},
-                         {}, db.get_ai_memory(3) or {}, "calm", "chat", None)
+p2 = build_system_prompt(db.get_child(TEST_CHILD) or {"name": "x", "age": 7},
+                         {}, db.get_ai_memory(TEST_CHILD) or {}, "calm", "chat", None)
 check("memory: digest reaches the prompt", "game:memory" in p2)
-db.update_ai_memory(3, memory_summary=mem_before)  # restore
+db.update_ai_memory(TEST_CHILD, memory_summary=mem_before)  # restore
 
 # ── 8. reduce-motion flag ────────────────────────────────────────────
 import ui.styles as styles
