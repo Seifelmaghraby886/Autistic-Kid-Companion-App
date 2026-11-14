@@ -1,4 +1,4 @@
-"""ARIA intelligence bus — the shared context every feature reads and feeds.
+"""Wanees intelligence bus — the shared context every feature reads and feeds.
 
 One ChildContext per app run (module-level singleton via get_context()).
 Screens report what happened (emotions, visits, activity outcomes); the bus
@@ -228,7 +228,7 @@ class ChildContext(QObject):
         """Persist a one-line session digest into ai_memory.memory_summary.
 
         prompt_builder already injects memory_summary into every system
-        prompt, so after a restart ARIA can say "yesterday you loved the
+        prompt, so after a restart Wanees can say "yesterday you loved the
         memory game". Called on app shutdown and safe to call repeatedly —
         it overwrites today's digest rather than appending forever.
         """

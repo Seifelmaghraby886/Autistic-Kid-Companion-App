@@ -1,5 +1,5 @@
 """
-ARIA Calm Zone
+Wanees Calm Zone
 Breathing exercises, comfort mode, and emotion regulation.
 """
 
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import QPainter, QColor, QLinearGradient, QRadialGradient, QFont, QPainterPath
 
-from ui.components import GlassCard, ARIAFaceWidget, BreathingCircle, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, BreathingCircle, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
 
@@ -155,19 +155,19 @@ class CalmZoneScreen(QWidget):
         body = QHBoxLayout()
         body.setSpacing(18)
 
-        # ── Left: Breathing + ARIA
+        # ── Left: Breathing + Wanees
         left = QVBoxLayout()
         left.setSpacing(14)
 
-        # ARIA comfort face
+        # Wanees comfort face
         face_card = GlassCard(self, radius=24)
         face_layout = QVBoxLayout(face_card)
         face_layout.setContentsMargins(20, 20, 20, 20)
         face_layout.setAlignment(Qt.AlignCenter)
 
-        self._aria_face = ARIAFaceWidget(size=130)
-        self._aria_face.set_expression("comfort")
-        face_layout.addWidget(self._aria_face, alignment=Qt.AlignCenter)
+        self._wanees_face = WaneesFaceWidget(size=130)
+        self._wanees_face.set_expression("comfort")
+        face_layout.addWidget(self._wanees_face, alignment=Qt.AlignCenter)
 
         self._comfort_msg = QLabel("I'm here with you 💙")
         self._comfort_msg.setAlignment(Qt.AlignCenter)
@@ -395,7 +395,7 @@ class CalmZoneScreen(QWidget):
             "de": f"Ich bin bei dir{', ' + name if name else ''}. Lass uns zusammen atmen. 💙",
         }
         self._comfort_msg.setText(msgs.get(lang, msgs["en"]))
-        self._aria_face.set_expression("comfort")
+        self._wanees_face.set_expression("comfort")
 
     def resizeEvent(self, event):
         if hasattr(self, '_bg'):

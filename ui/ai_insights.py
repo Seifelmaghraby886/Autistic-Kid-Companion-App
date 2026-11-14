@@ -1,5 +1,5 @@
 """
-ARIA AI Insights — analyzes child's emotion + behavior history with Gemini.
+Wanees AI Insights — analyzes child's emotion + behavior history with Gemini.
 Generates patterns, trends, and recommendations for parents.
 """
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal, QThread, QObject
 
-from ui.components import GlassCard, ARIAFaceWidget
+from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
@@ -120,7 +120,7 @@ Return ONLY JSON, no markdown."""
             "concerns": [],
             "wins": [
                 f"Consistent engagement across {n_sessions} sessions",
-                "Child is using ARIA regularly",
+                "Child is using Wanees regularly",
             ],
             "recommendations": [
                 "Continue regular check-ins",

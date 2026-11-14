@@ -1,5 +1,5 @@
 """
-ARIA Global Stylesheet — FUTURISTIC HOLOGRAPHIC THEME
+Wanees Global Stylesheet — FUTURISTIC HOLOGRAPHIC THEME
 Deep navy + cyan/purple neon, autism-calm but stunning.
 """
 

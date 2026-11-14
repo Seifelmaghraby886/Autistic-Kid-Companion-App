@@ -1,4 +1,4 @@
-# ARIA OS — System Flowchart
+# Wanees OS — System Flowchart
 
 The complete data-flow of the running app, end-to-end. Hardware on the
 outside, the conversation loop in the middle, storage and UI on the sides.
@@ -27,7 +27,7 @@ graph TD
         CHECK{first_run?}
         SETUP[Parent + Child<br/>profile wizard]
         WELCOME[WelcomeBackScreen<br/>pick a child]
-        OPEN[Open ARIAShell · home]
+        OPEN[Open WaneesShell · home]
     end
     MAIN --> SPLASH --> CHECK
     CHECK -- yes --> SETUP --> OPEN
@@ -119,7 +119,7 @@ graph TD
 
     %% ─── ROUTING DECISIONS ────────────────────────────────────────────
     DEC -- "I am hungry…"               --> THINK
-    DEC -- "ARIA, open games"           --> NAV[main._navigate]
+    DEC -- "Wanees, open games"           --> NAV[main._navigate]
     DEC -- "go back" / "stop"           --> CMD[global command]
     CMD -- stop  --> STOPTTS[stop TTS] --> STT
     CMD -- back  --> NAV
@@ -150,14 +150,14 @@ graph TD
     PAU -. mute .-> STT
     GS -- nod / shake --> SG[current_screen.on_gesture]
     SG --> SHELL
-    DS -- yes           --> COMF[Comfort Card<br/>+ ARIA speaks gently]
+    DS -- yes           --> COMF[Comfort Card<br/>+ Wanees speaks gently]
     COMF -- tap Calm Zone --> NAV
     COMF -- tap I'm okay  --> SHELL
 
     %% ─── HOME SHELL (the home screen) ─────────────────────────────────
-    SHELL[ARIAShell<br/>face · status · mic bar<br/>presence badge · tap-to-talk<br/>6 home tiles · ⚙ Setup · 👤 Parent]
+    SHELL[WaneesShell<br/>face · status · mic bar<br/>presence badge · tap-to-talk<br/>6 home tiles · ⚙ Setup · 👤 Parent]
     OPEN --> SHELL
-    JSON -- aria_replied      --> SHELL
+    JSON -- wanees_replied      --> SHELL
     ES   -- emotion_updated   --> SHELL
     PR   -- presence_changed  --> SHELL
     SHELL --> DISP
@@ -171,9 +171,9 @@ graph TD
     %% ─── STORAGE ──────────────────────────────────────────────────────
     subgraph STORE["STORAGE"]
         direction TB
-        DB[(SQLite<br/>database/aria.db)]
+        DB[(SQLite<br/>database/wanees.db)]
         CFG[(config/app_config.json)]
-        LOG[(aria_os.log)]
+        LOG[(wanees_os.log)]
     end
     JSON --> MEM[update_ai_memory] --> DB
     JSON --> CHAT[log_chat] --> DB
@@ -239,7 +239,7 @@ resume listening  ──►  STTWorker opens mic
                         Whisper / Google → transcript
                               ↓
                         IntentRouter decides:
-                          • "ARIA, open games" → navigate
+                          • "Wanees, open games" → navigate
                           • "go back" / "stop"  → command
                           • everything else      → talk
                               ↓ (talk)
@@ -268,7 +268,7 @@ FaceDetector (Haar)
    ├── analyze_gesture     → nod / shake    → current screen.on_gesture
    └── Keras emotion CNN   → smoother (6 s) → if sad/fear/anger
                                               → log_emotion → comfort card
-                                              → ARIA gently offers Calm Zone
+                                              → Wanees gently offers Calm Zone
 ```
 
 The two loops run in parallel — the camera supplies wake/idle signals and
@@ -290,13 +290,13 @@ mood data, the voice loop handles the actual dialogue.
 | `core/emotion_monitor.py` | EmotionPredictor + EmotionSmoother in CAMERA PIPELINE |
 | `core/scan_mode.py` | feeds `on_gesture` for non-verbal scanning |
 | `core/provider_control.py` | the lock between `Provider Control Center` and `app_config.json` |
-| `core/log.py` | the `aria_os.log` cylinder |
+| `core/log.py` | the `wanees_os.log` cylinder |
 | `ai/multi_provider.py` | the entire AI CHAIN subgraph |
 | `speech/stt_engine.py` | STTWorker + Whisper + Google nodes |
 | `speech/tts_engine.py` | the TTS CHAIN subgraph + pygame |
 | `vision/face_detector.py` | the FaceDetector node |
 | `vision/emotion_predictor.py` | the EmotionPredictor node |
-| `database/db_manager.py` | every arrow that reaches `aria.db` |
+| `database/db_manager.py` | every arrow that reaches `wanees.db` |
 | `ui/provider_center.py` | the Provider Control Center node |
 | `ui/communication_board.py`, `ui/games.py`, `ui/calm_zone.py`, … | the TOOLBOX subgraph |
 

@@ -1,0 +1,17 @@
+{
+  "_readme": "Wiring of the physical robot. Every pin is null on purpose: fill in the BCM GPIO numbers that match YOUR wiring, then set motion_enabled to true. Until then the robot never drives. Used only in robot mode (Raspberry Pi).",
+  "motion_enabled": false,
+  "drive": {
+    "type": "differential_h_bridge",
+    "max_speed": 0.4,
+    "left_motor":  { "forward_pin": null, "backward_pin": null, "enable_pin": null },
+    "right_motor": { "forward_pin": null, "backward_pin": null, "enable_pin": null }
+  },
+  "sensors": {
+    "distance": { "type": "hc-sr04", "trigger_pin": null, "echo_pin": null },
+    "bumper":   { "pin": null }
+  },
+  "safety": {
+    "min_forward_distance_cm": 25
+  }
+}

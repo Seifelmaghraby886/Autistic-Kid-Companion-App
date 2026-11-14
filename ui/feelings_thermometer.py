@@ -1,5 +1,5 @@
 """
-ARIA Feelings Thermometer — autism-critical intensity scale.
+Wanees Feelings Thermometer — autism-critical intensity scale.
 Helps identify rising distress before meltdown.
 """
 
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QPointF, QRectF
 from PySide6.QtGui import QPainter, QColor, QFont, QPen, QPainterPath, QLinearGradient, QRadialGradient
 
-from ui.components import GlassCard, ARIAFaceWidget
+from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
@@ -198,23 +198,23 @@ class FeelingsThermometerScreen(QWidget):
         tl.addWidget(self._thermometer)
         body.addWidget(therm_card)
 
-        # ── RIGHT: level buttons + ARIA
+        # ── RIGHT: level buttons + Wanees
         right = QVBoxLayout()
         right.setSpacing(14)
 
-        # ARIA reaction
-        aria_card = GlassCard(self, radius=22)
-        ac = QHBoxLayout(aria_card)
+        # Wanees reaction
+        wanees_card = GlassCard(self, radius=22)
+        ac = QHBoxLayout(wanees_card)
         ac.setContentsMargins(20, 16, 20, 16)
-        self._face = ARIAFaceWidget(size=90)
+        self._face = WaneesFaceWidget(size=90)
         self._face.set_expression("calm")
-        self._aria_msg = QLabel("Tap a number to tell me how big your feeling is right now.")
-        self._aria_msg.setWordWrap(True)
-        self._aria_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
+        self._wanees_msg = QLabel("Tap a number to tell me how big your feeling is right now.")
+        self._wanees_msg.setWordWrap(True)
+        self._wanees_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
         ac.addWidget(self._face)
         ac.addSpacing(12)
-        ac.addWidget(self._aria_msg, 1)
-        right.addWidget(aria_card)
+        ac.addWidget(self._wanees_msg, 1)
+        right.addWidget(wanees_card)
 
         # Level buttons grid
         levels_card = GlassCard(self, radius=22)
@@ -285,7 +285,7 @@ class FeelingsThermometerScreen(QWidget):
         if not sug:
             sug = suggestions[max(suggestions.keys())]
 
-        self._aria_msg.setText(sug)
+        self._wanees_msg.setText(sug)
 
         if level >= 7:
             self._face.set_expression("comfort")
@@ -297,7 +297,7 @@ class FeelingsThermometerScreen(QWidget):
             self._action_btn.setEnabled(True)
         elif level >= 3:
             self._face.set_expression("calm")
-            self._action_btn.setText("💬  Talk with ARIA")
+            self._action_btn.setText("💬  Talk with Wanees")
             self._action_btn.setEnabled(True)
         else:
             self._face.set_expression("happy")
@@ -330,9 +330,9 @@ class FeelingsThermometerScreen(QWidget):
     def _take_action(self):
         # Future: this could navigate to relevant screen
         if self._current_level >= 7:
-            self._aria_msg.setText("Take 3 slow breaths with me. In... and out... 🌬️")
+            self._wanees_msg.setText("Take 3 slow breaths with me. In... and out... 🌬️")
         else:
-            self._aria_msg.setText("You're doing great! Keep going. 💚")
+            self._wanees_msg.setText("You're doing great! Keep going. 💚")
 
     def resizeEvent(self, event):
         if hasattr(self, '_bg'):

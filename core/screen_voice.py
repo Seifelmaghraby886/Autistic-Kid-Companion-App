@@ -1,5 +1,5 @@
 """
-ARIA Screen Voice Controller
+Wanees Screen Voice Controller
 ============================
 Voice-enables every tool screen with no per-screen rewriting. When a tool is
 open, the ConversationEngine hands spoken lines here and this controller turns

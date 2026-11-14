@@ -1,6 +1,6 @@
-# ARIA — Complete Technical Documentation
+# Wanees — Complete Technical Documentation
 
-**Project:** ARIA (Adaptive Robotic Interaction Assistant)
+**Project:** Wanees (Adaptive Robotic Interaction Assistant)
 **Version:** 1.0.0
 **Language:** Python 3.11 · PySide6 · 11,000+ LOC
 
@@ -256,7 +256,7 @@ This is the **innovation point** professors will appreciate. Citation: Hull et a
 
 | Feature | Models / Services Used | Research Basis |
 |---------|------------------------|----------------|
-| **Talk with ARIA** | Groq Llama-3.3 + Whisper Medium + edge-tts | Naturalistic Developmental Behavioral Interventions (Schreibman et al., 2015) |
+| **Talk with Wanees** | Groq Llama-3.3 + Whisper Medium + edge-tts | Naturalistic Developmental Behavioral Interventions (Schreibman et al., 2015) |
 | **Live Camera** | MobileNetV2 CNN + Haar cascade + (optional) Llama-4-Scout VLM | Facial expression as autism behavioral indicator (Harms et al., 2010) |
 | **Photo Emotion Test** | Same CNN as live camera | Same |
 | **AI Coping Coach** | Groq Llama-3.3 with autism-tuned prompt | CBT for ASD (Wood et al., 2009) |

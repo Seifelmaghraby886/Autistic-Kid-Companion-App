@@ -1,5 +1,5 @@
 """
-ARIA Sound Garden — autism-friendly procedural music player.
+Wanees Sound Garden — autism-friendly procedural music player.
 Brown noise, ocean, rain, ambient — all generated, no licensing.
 """
 
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QPointF
 from PySide6.QtGui import QPainter, QColor, QFont, QPen, QPainterPath, QLinearGradient, QRadialGradient
 
-from ui.components import GlassCard, ARIAFaceWidget
+from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
@@ -202,7 +202,7 @@ class MusicPlayerScreen(QWidget):
         np_layout.setSpacing(10)
 
         np_header = QHBoxLayout()
-        self._face = ARIAFaceWidget(size=80)
+        self._face = WaneesFaceWidget(size=80)
         self._face.set_expression("calm")
         np_text = QVBoxLayout()
         self._np_title = QLabel("Pick a sound below")

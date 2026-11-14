@@ -1,8 +1,8 @@
 """
-ARIA OS — Provider Control Center
+Wanees OS — Provider Control Center
 =================================
 One screen, one switch per service. A parent or developer flips any AI brain,
-voice (TTS) or listening (STT) provider on or off; ARIA picks the change up on
+voice (TTS) or listening (STT) provider on or off; Wanees picks the change up on
 the very next request. Built for kiosk mode — big touch toggles, no typing.
 """
 
@@ -110,7 +110,7 @@ class ProviderCenterScreen(QWidget):
         header.addWidget(exit_btn)
         root.addLayout(header)
 
-        sub = QLabel("Turn any service on or off — ARIA uses it on the next "
+        sub = QLabel("Turn any service on or off — Wanees uses it on the next "
                      "request, no restart needed.")
         sub.setAlignment(Qt.AlignCenter)
         sub.setStyleSheet(f"font-size: 12px; color: {COLORS['text_light']};")
@@ -127,10 +127,10 @@ class ProviderCenterScreen(QWidget):
         cl.setSpacing(16)
         cl.addWidget(self._section(
             "🧠   AI Brain",
-            "Tried top-to-bottom — ARIA uses the first one that is ON and reachable.",
+            "Tried top-to-bottom — Wanees uses the first one that is ON and reachable.",
             _AI))
         cl.addWidget(self._section(
-            "🔊   ARIA's Voice (TTS)",
+            "🔊   Wanees's Voice (TTS)",
             "ElevenLabs first (if ON), then Edge-TTS, then the offline Windows voice.",
             _TTS))
         cl.addWidget(self._section(
@@ -249,19 +249,19 @@ class ProviderCenterScreen(QWidget):
         self._cfg[cfg_key] = value
         chip.setText("key set" if value else "needs key")
         chip.setStyleSheet(self._chip_style(bool(value)))
-        print(f"[ARIA-OS] saved {cfg_key} ({len(value)} chars)", flush=True)
+        print(f"[WANEES-OS] saved {cfg_key} ({len(value)} chars)", flush=True)
 
     def _on_toggle(self, key, value):
         set_enabled(key, value)
         self._states[key] = value
-        print(f"[ARIA-OS] provider '{key}' -> {'ON' if value else 'OFF'}", flush=True)
+        print(f"[WANEES-OS] provider '{key}' -> {'ON' if value else 'OFF'}", flush=True)
 
     def _exit_app(self):
-        """Touch-friendly way to quit ARIA OS from kiosk mode (with confirm)."""
+        """Touch-friendly way to quit Wanees OS from kiosk mode (with confirm)."""
         from PySide6.QtWidgets import QMessageBox
         win = self.window()
         answer = QMessageBox.question(
-            self, "Exit ARIA OS", "Close ARIA OS now?",
+            self, "Exit Wanees OS", "Close Wanees OS now?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )

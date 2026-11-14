@@ -1,5 +1,5 @@
 """
-ARIA TTS Engine — RELIABLE audio playback.
+Wanees TTS Engine — RELIABLE audio playback.
 edge-tts → mp3 file → pygame mixer playback.
 """
 
@@ -34,8 +34,24 @@ def _clean_speech_text(text: str) -> str:
 VOICE_MAP = {
     "en": {"default": "en-US-JennyNeural",  "soft": "en-US-AnaNeural",   "slow": "en-US-AriaNeural"},
     "ar": {"default": "ar-EG-SalmaNeural",  "soft": "ar-EG-SalmaNeural", "slow": "ar-EG-ShakirNeural"},
-    "de": {"default": "de-DE-KatjaNeural",  "soft": "de-DE-KatjaNeural", "slow": "de-DE-AmalaNeural"},
+    "de": {"default": "de-DE-TanjaNeural",  "soft": "de-DE-TanjaNeural", "slow": "de-DE-TanjaNeural"},
 }
+
+# Wanees (ونيس) is a masculine name and speaks about himself in the masculine,
+# so the default voice is male. "robot_voice": "female" in app_config.json (or
+# a per-child voice in the parent settings) switches back to the voices above.
+VOICE_MAP_MALE = {
+    "en": "en-US-AndrewNeural",
+    "ar": "ar-EG-ShakirNeural",     # Egyptian Arabic
+    "de": "de-DE-ChristophNeural",
+}
+
+
+def default_voice(lang: str) -> str:
+    """The configured default voice for a language (before per-child override)."""
+    if _load_tts_config().get("robot_voice", "male") != "female":
+        return VOICE_MAP_MALE.get(lang, VOICE_MAP_MALE["en"])
+    return VOICE_MAP.get(lang, VOICE_MAP["en"])["default"]
 
 
 # ElevenLabs Egyptian voices (premium, much better than edge-tts)
@@ -127,10 +143,20 @@ def _voice_matches_lang(voice_name: str, lang: str) -> bool:
 
 
 def speak(text: str, child_id: int = None, style: str = "soft", blocking: bool = False,
-          force_lang: str = None):
-    """Speak text aloud. Auto-picks voice from text language."""
+          force_lang: str = None, essential: bool = False):
+    """Speak text aloud. Auto-picks voice from text language.
+
+    essential=True marks speech that must be heard even in quiet mode — the
+    child's own AAC message, which is their voice.
+    """
     if not text or not text.strip():
         return
+    try:
+        from core.robot_state import get_state_machine
+        if not get_state_machine().can_speak(essential):
+            return            # quiet mode: Wanees stays silent
+    except Exception:
+        pass
     text = _clean_speech_text(text)
     if not text:
         return
@@ -154,7 +180,7 @@ def speak(text: str, child_id: int = None, style: str = "soft", blocking: bool =
         lang = detected
 
     # Pick voice based on FINAL language
-    voice_name = VOICE_MAP.get(lang, VOICE_MAP["en"])["default"]
+    voice_name = default_voice(lang)
 
     # Allow override from saved settings ONLY if it matches the language
     if child_id:
@@ -169,6 +195,11 @@ def speak(text: str, child_id: int = None, style: str = "soft", blocking: bool =
         except Exception:
             pass
 
+    try:        # a parent can slow all of Wanees's speech down for this child
+        if child_id and db.get_robot_prefs(child_id).get("interaction_speed") == "slow":
+            style = "very_slow"
+    except Exception:
+        pass
     rate = TTS_STYLE_RATE.get(style, "-15%")
 
     if blocking:
@@ -193,11 +224,30 @@ def _do_speak(text, voice, rate):
         except Exception:
             def enabled_in(_cfg, _key):   # control unavailable -> treat as ON
                 return True
+        from speech import phrase_cache
+
+        # 1) Cached phrase — instant, and it is what keeps the natural
+        #    Egyptian voice working with no internet at all.
+        # Egyptian Arabic goes to the dedicated ar-EG neural voice first: it is
+        # a true Egyptian-dialect voice, while ElevenLabs' multilingual voices
+        # speak Arabic with a generic accent. "tts_preferred": "elevenlabs"
+        # forces ElevenLabs for every language; "edge" never uses it.
+        egyptian_voice = voice.startswith("ar-EG")
+        eleven_on = bool(eleven_key and enabled_in(cfg, "tts_elevenlabs")
+                         and (tts_pref == "elevenlabs"
+                              or (tts_pref == "auto" and not egyptian_voice)))
+        cache_voice = ("eleven:" + (cfg.get("elevenlabs_voice_id") or "default")
+                       if eleven_on else voice)
+        cached = phrase_cache.get(text, cache_voice, rate)
+        if cached:
+            _play_with_pygame(cached)
+            return
 
         if eleven_key and tts_pref != "edge" and enabled_in(cfg, "tts_elevenlabs"):
             try:
                 mp3 = _generate_elevenlabs_mp3(text, eleven_key, cfg)
                 if mp3 and os.path.exists(mp3):
+                    phrase_cache.put(mp3, text, cache_voice, rate)
                     _play_with_pygame(mp3)
                     try: os.unlink(mp3)
                     except Exception: pass
@@ -208,8 +258,17 @@ def _do_speak(text, voice, rate):
         # edge-tts
         if enabled_in(cfg, "tts_edge"):
             try:
-                mp3_path = _generate_edge_tts_mp3(text, voice, rate)
+                # an edge-tts phrase cached earlier still serves when ElevenLabs
+                # is configured but unreachable
+                mp3_path = phrase_cache.get(text, voice, rate)
+                fresh = mp3_path is None
+                if fresh:
+                    mp3_path = _generate_edge_tts_mp3(text, voice, rate)
                 if mp3_path and os.path.exists(mp3_path):
+                    if not fresh:
+                        _play_with_pygame(mp3_path)
+                        return
+                    phrase_cache.put(mp3_path, text, voice, rate)
                     _play_with_pygame(mp3_path)
                     try: os.unlink(mp3_path)
                     except Exception: pass
@@ -225,6 +284,31 @@ def _do_speak(text, voice, rate):
         for cb in list(_finish_callbacks):
             try: cb()
             except Exception: pass
+
+
+def cache_phrase(text: str, lang: str, style: str = "soft") -> str:
+    """Synthesise a phrase into the offline cache without playing it.
+
+    Returns "exists", "cached" or "failed". Used by
+    scripts/prewarm_speech_cache.py so the fixed vocabulary (AAC replies,
+    game prompts) keeps its natural voice with no internet.
+    """
+    from speech import phrase_cache
+    text = _clean_speech_text(text)
+    if not text:
+        return "failed"
+    voice, rate = default_voice(lang), TTS_STYLE_RATE.get(style, "-15%")
+    if phrase_cache.get(text, voice, rate):
+        return "exists"
+    mp3 = _generate_edge_tts_mp3(text, voice, rate)
+    if not mp3 or not os.path.exists(mp3) or os.path.getsize(mp3) == 0:
+        return "failed"
+    ok = phrase_cache.put(mp3, text, voice, rate)
+    try:
+        os.unlink(mp3)
+    except OSError:
+        pass
+    return "cached" if ok else "failed"
 
 
 def _load_tts_config():
@@ -303,14 +387,24 @@ def _play_with_pygame(path):
         return
     try:
         import pygame
-        # Stop any prior sound
+        from audio.audio_manager import get_audio
+        audio = get_audio()
+        # Stop any prior speech; music ducks and effects give way while we talk
         pygame.mixer.music.stop()
         pygame.mixer.music.load(path)
-        pygame.mixer.music.set_volume(0.9)
-        pygame.mixer.music.play()
-        # Wait until playback finishes
-        while pygame.mixer.music.get_busy():
-            time.sleep(0.05)
+        pygame.mixer.music.set_volume(audio.speech_volume())
+        audio.begin_speech()
+        try:
+            pygame.mixer.music.play()
+            # Wait until playback finishes
+            while pygame.mixer.music.get_busy():
+                time.sleep(0.05)
+        finally:
+            audio.end_speech()
+            try:
+                pygame.mixer.music.unload()     # release the file (cache/temp)
+            except Exception:
+                pass
     except Exception as e:
         print(f"[pygame play error: {e}]")
 
@@ -321,7 +415,11 @@ def _speak_pyttsx3(text):
         import pyttsx3
         engine = pyttsx3.init()
         engine.setProperty('rate', 150)
-        engine.setProperty('volume', 0.9)
+        try:
+            from audio.audio_manager import get_audio
+            engine.setProperty('volume', get_audio().speech_volume())
+        except Exception:
+            engine.setProperty('volume', 0.7)
         engine.say(text)
         engine.runAndWait()
         engine.stop()

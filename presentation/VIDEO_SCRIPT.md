@@ -1,4 +1,4 @@
-# ARIA — Demo Video Script
+# Wanees — Demo Video Script
 **Total runtime: ~4 minutes** · Aim for clear narration over screen recording.
 
 Recording tool: **OBS Studio** (free) or **Windows Game Bar** (Win+G).
@@ -7,11 +7,11 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 ---
 
 ## SCENE 1 — INTRO (0:00 – 0:20)
-**[Show ARIA splash screen → Welcome Back]**
+**[Show Wanees splash screen → Welcome Back]**
 
-> "Hi, I'm Seif. This is ARIA — Adaptive Robotic Interaction Assistant.
+> "Hi, I'm Seif. This is Wanees — Adaptive Robotic Interaction Assistant.
 > A 24/7 AI companion built specifically for autistic children.
-> ARIA combines real-time emotion detection, multi-language AI conversation,
+> Wanees combines real-time emotion detection, multi-language AI conversation,
 > and over twenty research-backed features into one calm, futuristic Windows app."
 
 **[Click child profile → Dashboard fades in]**
@@ -31,10 +31,10 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 
 ---
 
-## SCENE 3 — TALK WITH ARIA (0:40 – 1:20)
-**[Click "Talk with ARIA"]**
+## SCENE 3 — TALK WITH Wanees (0:40 – 1:20)
+**[Click "Talk with Wanees"]**
 
-> "Let me show you the conversation feature. ARIA speaks Egyptian Arabic,
+> "Let me show you the conversation feature. Wanees speaks Egyptian Arabic,
 > English, or German — based on the child's profile."
 
 **[Click big rainbow "Start Voice Chat" button]**
@@ -42,9 +42,9 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 
 > *(Speak in Arabic):* "أنا تعبان النهاردة"
 
-**[ARIA replies aloud in Egyptian dialect with Salma neural voice. Wait for response.]**
+**[Wanees replies aloud in Egyptian dialect with Salma neural voice. Wait for response.]**
 
-> "Notice ARIA replied in real Egyptian colloquial — 'يا حبيبي' — not formal
+> "Notice Wanees replied in real Egyptian colloquial — 'يا حبيبي' — not formal
 > Modern Standard Arabic. This is achieved with a 60+ phrase regex polisher
 > plus aggressive prompt engineering. The AI also tracks the last 6 turns of
 > conversation for context."
@@ -54,7 +54,7 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 ## SCENE 4 — LIVE CAMERA + VLM (1:20 – 2:00)
 **[Click "Live Camera"]**
 
-> "ARIA's hybrid emotion detection runs two systems in parallel."
+> "Wanees's hybrid emotion detection runs two systems in parallel."
 
 **[Click Start Camera]**
 
@@ -75,18 +75,18 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 ## SCENE 5 — CALMING + SENSORY (2:00 – 2:30)
 **[Back → Sound Garden]**
 
-> "ARIA includes procedural calming audio — brown noise, ocean, rain —
+> "Wanees includes procedural calming audio — brown noise, ocean, rain —
 > all generated in real time with numpy. No license fees, no audio files."
 
 **[Click Brown Noise → live waveform animates]**
 **[Stop → back → Feelings Thermometer]**
 
 > "The feelings thermometer is autism-critical. It scales from 1 to 10.
-> Above 7, ARIA automatically suggests calming actions and pulses red."
+> Above 7, Wanees automatically suggests calming actions and pulses red."
 
 **[Tap level 8]**
 
-> "ARIA detects the spike and switches into comfort mode."
+> "Wanees detects the spike and switches into comfort mode."
 
 ---
 
@@ -98,7 +98,7 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 
 **[Tap "Anxious"]**
 
-> "In about a second, ARIA returns 3 actionable strategies in Arabic."
+> "In about a second, Wanees returns 3 actionable strategies in Arabic."
 
 **[Wait briefly]**
 **[Back → Bedtime Story → tap "Cozy Night"]**
@@ -139,11 +139,11 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 ## SCENE 9 — CLOSING (4:00 – 4:15)
 **[Back to dashboard or splash]**
 
-> "ARIA isn't a chatbot — it's a complete autism companion platform.
+> "Wanees isn't a chatbot — it's a complete autism companion platform.
 > Built with care, every decision evidence-based.
 > Thank you for watching."
 
-**[Fade out to ARIA logo]**
+**[Fade out to Wanees logo]**
 
 ---
 
@@ -159,7 +159,7 @@ Resolution: 1920×1080 @ 30 fps. Mic: same one set up in Settings.
 ---
 
 # 📁 FILES PRODUCED
-- `ARIA_Presentation.pptx` — full slide deck (this folder)
+- `WANEES_Presentation.pptx` — full slide deck (this folder)
 - `screenshots/*.png` — 20 screenshots ready to use anywhere
 - `VIDEO_SCRIPT.md` — this document
 

@@ -1,5 +1,5 @@
 """
-ARIA Emotion Predictor
+Wanees Emotion Predictor
 Loads trained TF/Keras model and predicts emotion from face crop.
 """
 
@@ -41,9 +41,9 @@ class EmotionPredictor:
             import tensorflow as tf
             if MODEL_PATH.exists():
                 self._model = tf.keras.models.load_model(str(MODEL_PATH), compile=False)
-                print(f"[ARIA] Emotion model loaded: {MODEL_PATH}")
+                print(f"[Wanees] Emotion model loaded: {MODEL_PATH}")
             else:
-                print(f"[ARIA] Emotion model not found at {MODEL_PATH}. Run ml_training first.")
+                print(f"[Wanees] Emotion model not found at {MODEL_PATH}. Run ml_training first.")
                 self._model = None
 
             if LABELS_PATH.exists():
@@ -52,11 +52,11 @@ class EmotionPredictor:
             else:
                 self._labels = ["anger", "fear", "joy", "neutral", "sadness", "surprise"]
         except ImportError:
-            print("[ARIA] TensorFlow not available. Emotion detection disabled.")
+            print("[Wanees] TensorFlow not available. Emotion detection disabled.")
             self._model = None
             self._labels = ["anger", "fear", "joy", "neutral", "sadness", "surprise"]
         except Exception as e:
-            print(f"[ARIA] Model load error: {e}")
+            print(f"[Wanees] Model load error: {e}")
             self._model = None
 
     def is_loaded(self) -> bool:

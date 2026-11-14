@@ -1,5 +1,5 @@
 """
-ARIA Sound Garden — procedurally generated autism-friendly audio.
+Wanees Sound Garden — procedurally generated autism-friendly audio.
 Brown noise, pink noise, ocean waves, rain, gentle tones — all generated, no files.
 """
 
@@ -32,9 +32,8 @@ def stop_sound():
     _stop_flag.set()
     try:
         import pygame
-        if pygame.mixer.get_init():
-            pygame.mixer.stop()
-            pygame.mixer.music.stop()
+        from audio.audio_manager import get_audio
+        get_audio().stop_ambient()      # ambient only — Wanees's voice keeps going
     except Exception:
         pass
 
@@ -175,20 +174,24 @@ def play_sound(key, volume=0.5, loop=True):
     name, _, gen_fn = GENERATORS[key]
 
     def _player():
+        """Render one buffer and loop it seamlessly on the ambient channel."""
         try:
-            chunk_seconds = 8  # Generate 8-sec chunks, loop
-            while not _stop_flag.is_set():
-                audio = gen_fn(chunk_seconds, volume)
-                sound = pg.sndarray.make_sound(audio)
-                channel = sound.play()
-                if channel is None:
-                    time.sleep(chunk_seconds)
-                    continue
-                # Wait for it to finish (or stop flag)
-                while channel.get_busy() and not _stop_flag.is_set():
-                    time.sleep(0.1)
-                if not loop:
-                    break
+            from audio.audio_manager import get_audio
+            mgr = get_audio()
+            audio = gen_fn(10, volume).astype(np.float32)
+            # Fade both ends so the loop point is inaudible (no click / jump).
+            fade = int(SAMPLE_RATE * 0.4)
+            ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)[:, None]
+            audio[:fade] *= ramp
+            audio[-fade:] *= ramp[::-1]
+            sound = pg.sndarray.make_sound(np.ascontiguousarray(audio.astype(np.int16)))
+            # Level, mute and ducking-under-speech are the manager's job.
+            if not mgr.play_ambient(sound, gain=1.0, loops=-1 if loop else 0):
+                return                         # music is off / quiet mode
+            while mgr.ambient_busy() and not _stop_flag.is_set():
+                time.sleep(0.1)
+            if _stop_flag.is_set():
+                mgr.stop_ambient()
         except Exception as e:
             print(f"[sound player error: {e}]")
 

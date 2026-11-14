@@ -1,5 +1,5 @@
 """
-ARIA Parent Dashboard
+Wanees Parent Dashboard
 PIN-protected dashboard with emotion logs, session reports, charts, AI insights.
 """
 
@@ -601,11 +601,11 @@ class ParentDashboardScreen(QWidget):
             user_lbl.setStyleSheet(f"font-size: 13px; color: {COLORS['text']}; padding: 4px 0;")
             cl.addWidget(user_lbl)
 
-        if chat.get("aria_reply"):
-            aria_lbl = QLabel(f"🤖 {chat['aria_reply']}")
-            aria_lbl.setWordWrap(True)
-            aria_lbl.setStyleSheet(f"font-size: 13px; color: {COLORS['teal_deep']}; padding: 4px 0;")
-            cl.addWidget(aria_lbl)
+        if chat.get("wanees_reply"):
+            wanees_lbl = QLabel(f"🤖 {chat['wanees_reply']}")
+            wanees_lbl.setWordWrap(True)
+            wanees_lbl.setStyleSheet(f"font-size: 13px; color: {COLORS['teal_deep']}; padding: 4px 0;")
+            cl.addWidget(wanees_lbl)
 
         meta = []
         em = chat.get("detected_emotion")
@@ -647,7 +647,7 @@ class ParentDashboardScreen(QWidget):
                 "sessions": db.get_sessions_for_child(self._child_id, 100),
                 "exported_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             }
-            default_name = f"aria_export_{self._child_data.get('name','child')}_{time.strftime('%Y%m%d')}.json"
+            default_name = f"wanees_export_{self._child_data.get('name','child')}_{time.strftime('%Y%m%d')}.json"
             path, _ = QFileDialog.getSaveFileName(
                 self, "Export Data", default_name, "JSON Files (*.json)"
             )
@@ -665,7 +665,7 @@ class ParentDashboardScreen(QWidget):
             from reportlab.pdfgen import canvas
             import time
 
-            default_name = f"aria_report_{self._child_data.get('name','child')}_{time.strftime('%Y%m%d')}.pdf"
+            default_name = f"wanees_report_{self._child_data.get('name','child')}_{time.strftime('%Y%m%d')}.pdf"
             path, _ = QFileDialog.getSaveFileName(
                 self, "Save Report", default_name, "PDF Files (*.pdf)"
             )
@@ -676,7 +676,7 @@ class ParentDashboardScreen(QWidget):
             w, h = letter
             y = h - 50
             c.setFont("Helvetica-Bold", 20)
-            c.drawString(50, y, f"ARIA Weekly Report — {self._child_data.get('name', '')}")
+            c.drawString(50, y, f"Wanees Weekly Report — {self._child_data.get('name', '')}")
             y -= 30
             c.setFont("Helvetica", 12)
             c.drawString(50, y, time.strftime("%Y-%m-%d %H:%M"))
@@ -768,7 +768,7 @@ class ParentDashboardScreen(QWidget):
             t.move(self.width() // 2 - t.width() // 2, 60)
             t.show()
         except Exception:
-            QMessageBox.information(self, "ARIA", message)
+            QMessageBox.information(self, "Wanees", message)
 
     def resizeEvent(self, event):
         if hasattr(self, '_bg'):

@@ -1,5 +1,5 @@
 """
-ARIA Splash Screen
+Wanees Splash Screen
 Futuristic animated intro with logo, particles, and loading sequence.
 """
 
@@ -28,7 +28,7 @@ class SplashScreen(QWidget):
         self._text_alpha = 0
         self._particle_t = 0.0
         self._progress = 0.0
-        self._loading_text = "Initializing ARIA..."
+        self._loading_text = "Initializing Wanees..."
         self._step = 0
         self._particles = self._init_particles()
         self._orbit_t = 0.0
@@ -39,7 +39,7 @@ class SplashScreen(QWidget):
             (0.50, "Loading voice system..."),
             (0.65, "Building child profiles..."),
             (0.80, "Preparing AI companion..."),
-            (0.95, "Starting ARIA..."),
+            (0.95, "Starting Wanees..."),
             (1.00, "Welcome."),
         ]
 
@@ -174,7 +174,7 @@ class SplashScreen(QWidget):
         painter.setPen(Qt.NoPen)
         painter.drawEllipse(QPointF(cx, cy), 80, 80)
 
-        # ── ARIA Logo text
+        # ── Wanees Logo text
         if self._text_alpha > 0:
             # A R I A
             font = QFont("Segoe UI", 58, QFont.Black)
@@ -187,7 +187,7 @@ class SplashScreen(QWidget):
             grad_text.setColorAt(1, QColor(56, 184, 176, self._text_alpha))
             painter.setPen(QPen(QColor(255, 255, 255, self._text_alpha)))
             painter.drawText(QRectF(0, cy - 90, w, 80),
-                             Qt.AlignCenter, "ARIA")
+                             Qt.AlignCenter, "Wanees")
 
             # Subtitle
             sub_font = QFont("Segoe UI", 10, QFont.Normal)

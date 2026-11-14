@@ -1,5 +1,5 @@
 """
-ARIA Sensory Toolkit
+Wanees Sensory Toolkit
 Visual stim and calming sensory experiences for autistic children.
 Includes: Lava Lamp, Liquid Galaxy, Slow Bubbles, Shape Morphing, Color Therapy.
 """

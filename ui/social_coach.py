@@ -1,5 +1,5 @@
 """
-ARIA Social Skills Coach
+Wanees Social Skills Coach
 AI-powered scenario practice for friendship, asking for help, and social situations.
 """
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal, QThread, QObject
 
-from ui.components import GlassCard, ARIAFaceWidget
+from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
@@ -235,7 +235,7 @@ class SocialCoachScreen(QWidget):
         rl.setSpacing(12)
 
         top = QHBoxLayout()
-        self._face = ARIAFaceWidget(size=80)
+        self._face = WaneesFaceWidget(size=80)
         self._face.set_expression("happy")
         self._scenario_title = QLabel("Pick a scenario to practice")
         self._scenario_title.setStyleSheet(f"font-size: 18px; font-weight: 800; color: {COLORS['text']};")
@@ -246,7 +246,7 @@ class SocialCoachScreen(QWidget):
         rl.addLayout(top)
 
         # Story
-        self._story_lbl = QLabel("ARIA will help you practice tricky social moments. Pick one from the left! 💚")
+        self._story_lbl = QLabel("Wanees will help you practice tricky social moments. Pick one from the left! 💚")
         self._story_lbl.setWordWrap(True)
         self._story_lbl.setStyleSheet(f"""
             background: rgba(0,191,168,0.10);
@@ -302,7 +302,7 @@ class SocialCoachScreen(QWidget):
 
     def _handle_scenario(self, title, scenario):
         self._scenario_title.setText(f"📚  {title}")
-        self._story_lbl.setText("✨ ARIA is preparing your practice...")
+        self._story_lbl.setText("✨ Wanees is preparing your practice...")
         self._face.set_expression("thinking")
         # Clear options
         while self._options_layout.count():

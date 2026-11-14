@@ -1,4 +1,4 @@
-"""Generate ARIA app icon — holographic 'A' with neural ring."""
+"""Generate Wanees app icon — holographic 'A' with neural ring."""
 
 from PIL import Image, ImageDraw, ImageFilter
 import math
@@ -114,18 +114,18 @@ def main():
         print(f"  saved icon_{size}.png")
 
     # Write multi-resolution .ico
-    ico_path = os.path.join(OUT_DIR, "icons", "aria_icon.ico")
+    ico_path = os.path.join(OUT_DIR, "icons", "wanees_icon.ico")
     os.makedirs(os.path.dirname(ico_path), exist_ok=True)
     # Pillow saves .ico from a base image with sizes parameter
     base = make_icon(256)
     base.save(ico_path, format="ICO",
               sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    print(f"  saved aria_icon.ico (multi-res)")
+    print(f"  saved wanees_icon.ico (multi-res)")
 
     # Main PNG
-    png_path = os.path.join(OUT_DIR, "icons", "aria_icon.png")
+    png_path = os.path.join(OUT_DIR, "icons", "wanees_icon.png")
     base.save(png_path)
-    print(f"  saved aria_icon.png 256x256")
+    print(f"  saved wanees_icon.png 256x256")
 
 
 if __name__ == "__main__":

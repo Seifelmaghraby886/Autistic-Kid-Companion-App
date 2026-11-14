@@ -1,7 +1,7 @@
 """
-ARIA OS — core orchestration engines.
+Wanees OS — core orchestration engines.
 
-These modules turn ARIA from a page-based app into a hands-free, voice-first
+These modules turn Wanees from a page-based app into a hands-free, voice-first
 operating environment. They are Qt-aware where they must coordinate the UI,
 but contain no screen code:
 

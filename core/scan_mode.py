@@ -1,8 +1,8 @@
 """
-ARIA OS — Scan Mode
+Wanees OS — Scan Mode
 ===================
 Choice-scanning for non-verbal children (and for any yes/no confirmation):
-ARIA reads the options aloud one at a time, and the child answers each with a
+Wanees reads the options aloud one at a time, and the child answers each with a
 head NOD ("yes — this one") or SHAKE ("no — next"). A spoken "yes"/"no" works
 too, so a partially-verbal child can use whichever is easier.
 

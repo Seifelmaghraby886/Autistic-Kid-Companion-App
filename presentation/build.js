@@ -1,4 +1,4 @@
-// ARIA Graduation Project Presentation Builder
+// Wanees Graduation Project Presentation Builder
 const path = require('path');
 process.env.NODE_PATH = "C:\\Users\\Seif\\AppData\\Roaming\\npm\\node_modules";
 require('module').Module._initPaths();
@@ -6,7 +6,7 @@ const pptxgen = require('pptxgenjs');
 
 const SHOTS = path.join(__dirname, 'screenshots');
 
-// Color palette — matches ARIA UI
+// Color palette — matches Wanees UI
 const C = {
     navy:       "0A1428",   // dark backgrounds
     navy_deep:  "050B18",
@@ -32,7 +32,7 @@ const FONT_BODY  = "Calibri";
 let pres = new pptxgen();
 pres.layout = 'LAYOUT_WIDE';   // 13.3" x 7.5"
 pres.author = 'Seif';
-pres.title  = 'ARIA — A 24/7 AI Companion for Autistic Children';
+pres.title  = 'Wanees — A 24/7 AI Companion for Autistic Children';
 
 const W = 13.333, H = 7.5;
 
@@ -91,8 +91,8 @@ function n() { return ++pageN; }
     let s = pres.addSlide();
     darkBg(s);
 
-    // ARIA wordmark
-    s.addText("ARIA", {
+    // Wanees wordmark
+    s.addText("Wanees", {
         x: 0.6, y: 2.2, w: 12, h: 1.6,
         fontFace: FONT_TITLE, fontSize: 110, bold: true,
         color: C.teal_glow, charSpacing: 24, align: "center"
@@ -180,7 +180,7 @@ function n() { return ++pageN; }
 {
     let s = pres.addSlide();
     lightBg(s);
-    sectionHeader(s, "SOLUTION", "ARIA: a futuristic AI companion built around autism research");
+    sectionHeader(s, "SOLUTION", "Wanees: a futuristic AI companion built around autism research");
 
     s.addImage({ path: path.join(SHOTS, 'dashboard.png'),
         x: 0.6, y: 1.7, w: 7.8, h: 4.7 });
@@ -309,7 +309,7 @@ function n() { return ++pageN; }
 {
     let s = pres.addSlide();
     lightBg(s);
-    sectionHeader(s, "FEATURE: AI CONVERSATION", "Talk with ARIA");
+    sectionHeader(s, "FEATURE: AI CONVERSATION", "Talk with Wanees");
     s.addImage({ path: path.join(SHOTS, 'talk.png'),
         x: 0.6, y: 1.6, w: 7.8, h: 5.4 });
 
@@ -814,7 +814,7 @@ function n() { return ++pageN; }
         { t: "Local-first emotion data", d: "CNN runs on-device, no face image leaves machine without consent" },
         { t: "Data export & delete", d: "Full GDPR-style data control per child" },
         { t: "Offline safe mode", d: "App keeps working without internet (sensory, schedule, breathing)" },
-        { t: "No diagnosis claims", d: "Explicit disclaimer: ARIA assists, never replaces therapists/doctors" },
+        { t: "No diagnosis claims", d: "Explicit disclaimer: Wanees assists, never replaces therapists/doctors" },
     ];
     safe.forEach((it, i) => {
         let x = 0.6 + (i % 2) * 6.3;
@@ -845,7 +845,7 @@ function n() { return ++pageN; }
 {
     let s = pres.addSlide();
     lightBg(s);
-    sectionHeader(s, "MODES", "ARIA adapts to context");
+    sectionHeader(s, "MODES", "Wanees adapts to context");
 
     const modes = [
         { i: "🏠", n: "Home Mode",     d: "Full features available, normal interaction" },
@@ -921,7 +921,7 @@ function n() { return ++pageN; }
 {
     let s = pres.addSlide();
     lightBg(s);
-    sectionHeader(s, "INNOVATIONS", "What makes ARIA different");
+    sectionHeader(s, "INNOVATIONS", "What makes Wanees different");
 
     const inn = [
         { num: "1", t: "Hybrid CNN + VLM",      d: "First autism app combining local emotion CNN with cloud Vision-Language Model for rich descriptions" },
@@ -1004,9 +1004,9 @@ function n() { return ++pageN; }
 
     const steps = [
         { n: 1, t: "Splash → Welcome Back",     d: "Particle background, child profiles" },
-        { n: 2, t: "Open Talk with ARIA",        d: "Voice mode → speak in Arabic → ARIA replies in Egyptian dialect" },
+        { n: 2, t: "Open Talk with Wanees",        d: "Voice mode → speak in Arabic → Wanees replies in Egyptian dialect" },
         { n: 3, t: "Live Camera",                 d: "Show real-time CNN, then click 🧠 Smart Analysis for VLM rich description" },
-        { n: 4, t: "Feelings Thermometer",        d: "Tap level 7 → ARIA suggests calm zone, voice + UI shifts" },
+        { n: 4, t: "Feelings Thermometer",        d: "Tap level 7 → Wanees suggests calm zone, voice + UI shifts" },
         { n: 5, t: "AI Coping Coach",             d: "Pick 'Anxious' → AI generates 3 personalized strategies in Arabic" },
         { n: 6, t: "Sound Garden",                 d: "Play brown noise → live waveform visualizer" },
         { n: 7, t: "Bedtime Story",                d: "Pick 'Cozy Night' → AI writes story w/ child as hero → TTS narrates" },
@@ -1108,7 +1108,7 @@ function n() { return ++pageN; }
         fontFace: FONT_TITLE, fontSize: 96, bold: true,
         color: C.teal_glow, align: "center"
     });
-    s.addText("ARIA — built with care for autistic children and their families.", {
+    s.addText("Wanees — built with care for autistic children and their families.", {
         x: 0.6, y: 4.0, w: 12, h: 0.5,
         fontFace: FONT_BODY, fontSize: 18,
         color: C.cyan, align: "center"
@@ -1121,5 +1121,5 @@ function n() { return ++pageN; }
 }
 
 // Save
-pres.writeFile({ fileName: path.join(__dirname, "ARIA_Presentation.pptx") })
+pres.writeFile({ fileName: path.join(__dirname, "WANEES_Presentation.pptx") })
     .then(name => console.log(`Done: ${name}`));

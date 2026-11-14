@@ -1,5 +1,5 @@
 """
-ARIA Face v2 — Holographic robot head with neural network aura,
+Wanees Face v2 — Holographic robot head with neural network aura,
 eye tracking, phoneme mouth, thinking animation, and emotion-driven palette.
 """
 
@@ -33,7 +33,7 @@ EMOTION_PALETTES = {
 }
 
 
-class ARIAFaceV2(QWidget):
+class WaneesFaceV2(QWidget):
     """Premium holographic robot head."""
 
     def __init__(self, size=180, parent=None):
@@ -453,4 +453,4 @@ class ARIAFaceV2(QWidget):
 
 
 # Backwards-compat alias so existing imports keep working
-ARIAFaceWidget = ARIAFaceV2
+WaneesFaceWidget = WaneesFaceV2

@@ -43,7 +43,7 @@ SAFETY_TEXT = "#2F6F66"
 # --------------------------------------------------------------------------- #
 ax.text(
     4.5, 50.5,
-    "How ARIA Works",
+    "How Wanees Works",
     ha="left", va="center",
     color=NAVY, fontsize=28, fontweight="bold",
 )
@@ -88,7 +88,7 @@ for x, (num, name, desc) in zip(xs, steps):
 cards = [
     ("Child Profile",
      "Their age, language, what they\nenjoy, and how much help they need"),
-    ("ARIA's Voice",
+    ("Wanees's Voice",
      "Talks back in Arabic, English, or\nGerman. Short, clear, never sarcastic"),
     ("Activities",
      "Picture cards, visual schedule,\nshort stories, Calm Zone, games"),
@@ -136,7 +136,7 @@ for i, (header, desc) in enumerate(cards):
 # Safety-boundary callout
 # --------------------------------------------------------------------------- #
 safety_text = (
-    "ARIA is a companion, not a clinician. "
+    "Wanees is a companion, not a clinician. "
     "When it isn't sure how the child feels, it pauses and lets the parent step in. "
     "It does not diagnose anything."
 )

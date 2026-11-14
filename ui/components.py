@@ -1,5 +1,5 @@
 """
-ARIA Reusable UI Components
+Wanees Reusable UI Components
 Custom widgets with animations, glassmorphism, and autism-friendly design.
 """
 
@@ -107,9 +107,9 @@ class GlassCard(QFrame):
 
 
 # ══════════════════════════════════════════════════════════════
-#  Animated ARIA Face — use v2 (holographic robot head)
+#  Animated Wanees Face — use v2 (holographic robot head)
 # ══════════════════════════════════════════════════════════════
-from ui.aria_face_v2 import ARIAFaceV2 as ARIAFaceWidget  # noqa: F401
+from ui.wanees_face_v2 import WaneesFaceV2 as WaneesFaceWidget  # noqa: F401
 
 
 class _LegacyARIAFaceWidget(QWidget):

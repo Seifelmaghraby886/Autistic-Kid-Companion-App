@@ -1,4 +1,4 @@
-// ARIA Presentation v2 — with audience hooks
+// Wanees Presentation v2 — with audience hooks
 process.env.NODE_PATH = "C:\\Users\\Seif\\AppData\\Roaming\\npm\\node_modules";
 require('module').Module._initPaths();
 const path = require('path');
@@ -21,7 +21,7 @@ const FONT_BODY = "Calibri";
 let pres = new pptxgen();
 pres.layout = 'LAYOUT_WIDE';
 pres.author = 'Seif';
-pres.title = 'ARIA — A 24/7 AI Companion for Autistic Children';
+pres.title = 'Wanees — A 24/7 AI Companion for Autistic Children';
 
 const W = 13.333, H = 7.5;
 
@@ -75,7 +75,7 @@ function pageNumber(slide) {
 {
     let s = pres.addSlide();
     darkBg(s);
-    s.addText("ARIA", {
+    s.addText("Wanees", {
         x: 0.6, y: 2.2, w: 12, h: 1.6,
         fontFace: FONT_TITLE, fontSize: 110, bold: true,
         color: C.teal_glow, charSpacing: 24, align: "center"
@@ -181,12 +181,12 @@ function pageNumber(slide) {
         x: 1.0, y: 5.1, w: 5.1, h: 0.7,
         fontFace: FONT_BODY, fontSize: 14, color: C.text, margin: 0
     });
-    // ARIA answer
+    // Wanees answer
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, {
         x: 7.0, y: 6.05, w: 5.5, h: 1.05,
         fill: { color: C.teal }, line: { color: C.teal, width: 0 }, rectRadius: 0.2
     });
-    s.addText("ARIA:", { x: 7.2, y: 6.15, w: 1.0, h: 0.3,
+    s.addText("Wanees:", { x: 7.2, y: 6.15, w: 1.0, h: 0.3,
         fontFace: FONT_TITLE, fontSize: 11, bold: true, color: C.white, margin: 0 });
     s.addText("معاكي 24 ساعة. ببلاش. بالعامية المصرية.", {
         x: 7.2, y: 6.45, w: 5.1, h: 0.6,
@@ -237,8 +237,8 @@ function pageNumber(slide) {
         fontFace: FONT_BODY, fontSize: 12, margin: 0
     });
 
-    // Right: ARIA response
-    s.addText("ARIA", {
+    // Right: Wanees response
+    s.addText("Wanees", {
         x: 6.8, y: 1.7, w: 6.0, h: 0.4,
         fontFace: FONT_TITLE, fontSize: 14, bold: true, color: C.teal_deep, charSpacing: 4
     });
@@ -279,7 +279,7 @@ function pageNumber(slide) {
         x: 7.4, y: 4.85, w: 5.0, h: 1.85,
         fontFace: FONT_BODY, fontSize: 12, margin: 0
     });
-    s.addText("ChatGPT speaks AT autistic kids. ARIA speaks WITH them.", {
+    s.addText("ChatGPT speaks AT autistic kids. Wanees speaks WITH them.", {
         x: 0.6, y: 6.95, w: 12, h: 0.4,
         fontFace: FONT_TITLE, fontSize: 14, bold: true, italic: true, color: C.text, align: "center"
     });
@@ -287,26 +287,26 @@ function pageNumber(slide) {
 }
 
 // ═════════════════════════════════════════════════════════════
-// 5 — Bold reveal "What ARIA actually is"
+// 5 — Bold reveal "What Wanees actually is"
 // ═════════════════════════════════════════════════════════════
 {
     let s = pres.addSlide();
     darkBg(s);
     n();
-    s.addText("ARIA isn't a chatbot.", {
+    s.addText("Wanees isn't a chatbot.", {
         x: 0.6, y: 1.5, w: 12, h: 0.8,
         fontFace: FONT_TITLE, fontSize: 32, color: C.white, align: "center"
     });
-    s.addText("ARIA isn't a flashcard app.", {
+    s.addText("Wanees isn't a flashcard app.", {
         x: 0.6, y: 2.3, w: 12, h: 0.8,
         fontFace: FONT_TITLE, fontSize: 32, color: C.white, align: "center"
     });
-    s.addText("ARIA isn't another \"learn emotions\" toy.", {
+    s.addText("Wanees isn't another \"learn emotions\" toy.", {
         x: 0.6, y: 3.1, w: 12, h: 0.8,
         fontFace: FONT_TITLE, fontSize: 32, color: C.white, align: "center"
     });
     // Big reveal
-    s.addText("ARIA is", {
+    s.addText("Wanees is", {
         x: 0.6, y: 4.4, w: 12, h: 0.6,
         fontFace: FONT_TITLE, fontSize: 24, color: C.teal_glow, align: "center"
     });
@@ -363,7 +363,7 @@ function pageNumber(slide) {
     let s = pres.addSlide();
     lightBg(s);
     n();
-    sectionHeader(s, "SOLUTION", "ARIA dashboard — 22 features in one calm grid");
+    sectionHeader(s, "SOLUTION", "Wanees dashboard — 22 features in one calm grid");
     s.addImage({ path: path.join(SHOTS, 'dashboard.png'), x: 0.6, y: 1.7, w: 7.8, h: 4.7 });
     const features = [
         { icon: "💬", text: "AI conversation tuned for ASD" },
@@ -451,7 +451,7 @@ function pageNumber(slide) {
 
 // 9-13 → individual screenshots + features
 const featureSlides = [
-    { kicker: "FEATURE: AI CONVERSATION", title: "Talk with ARIA",
+    { kicker: "FEATURE: AI CONVERSATION", title: "Talk with Wanees",
       img: 'talk.png',
       points: [
         ["Voice Mode", "Continuous hands-free conversation with VAD silence detection"],
@@ -797,7 +797,7 @@ grids.forEach(g => {
         { t: "Local-first emotion data", d: "CNN runs on-device; no face leaves machine without consent" },
         { t: "Data export & delete", d: "Full GDPR-style data control" },
         { t: "Offline safe mode", d: "Works without internet (sensory, schedule, breathing)" },
-        { t: "No diagnosis claims", d: "Explicit disclaimer: ARIA assists, never replaces" },
+        { t: "No diagnosis claims", d: "Explicit disclaimer: Wanees assists, never replaces" },
     ].forEach((it, i) => {
         let x = 0.6 + (i % 2) * 6.3;
         let y = 1.8 + Math.floor(i / 2) * 1.25;
@@ -820,7 +820,7 @@ grids.forEach(g => {
     let s = pres.addSlide();
     lightBg(s);
     n();
-    sectionHeader(s, "MODES", "ARIA adapts to context");
+    sectionHeader(s, "MODES", "Wanees adapts to context");
     [
         { i: "🏠", n: "Home Mode", d: "Full features available, normal interaction" },
         { i: "🎒", n: "School Mode", d: "Quiet voice, fewer distractions, focus support" },
@@ -878,7 +878,7 @@ grids.forEach(g => {
     let s = pres.addSlide();
     lightBg(s);
     n();
-    sectionHeader(s, "INNOVATIONS", "What makes ARIA different");
+    sectionHeader(s, "INNOVATIONS", "What makes Wanees different");
     [
         { num: "1", t: "Hybrid CNN + VLM", d: "First autism app combining local emotion CNN with cloud Vision-Language Model" },
         { num: "2", t: "Egyptian dialect AI", d: "60+ MSA→Egyptian regex polisher + dialect-primed Whisper Medium" },
@@ -944,9 +944,9 @@ grids.forEach(g => {
     sectionHeader(s, "DEMO FLOW", "Live demonstration order");
     [
         { n: 1, t: "Splash → Welcome Back", d: "Particle background, child profiles" },
-        { n: 2, t: "Open Talk with ARIA", d: "Voice mode → speak in Arabic → ARIA replies in Egyptian dialect" },
+        { n: 2, t: "Open Talk with Wanees", d: "Voice mode → speak in Arabic → Wanees replies in Egyptian dialect" },
         { n: 3, t: "Live Camera", d: "Real-time CNN, then 🧠 Smart Analysis for VLM rich description" },
-        { n: 4, t: "Feelings Thermometer", d: "Tap level 7 → ARIA suggests calm zone" },
+        { n: 4, t: "Feelings Thermometer", d: "Tap level 7 → Wanees suggests calm zone" },
         { n: 5, t: "AI Coping Coach", d: "Pick 'Anxious' → AI generates 3 personalized strategies" },
         { n: 6, t: "Sound Garden", d: "Play brown noise → live waveform visualizer" },
         { n: 7, t: "Bedtime Story", d: "Pick 'Cozy Night' → AI writes story → TTS narrates" },
@@ -1023,7 +1023,7 @@ grids.forEach(g => {
     let s = pres.addSlide();
     lightBg(s);
     n();
-    sectionHeader(s, "ONE LAST THING", "We trained ARIA on Egyptian Arabic. We tested it.");
+    sectionHeader(s, "ONE LAST THING", "We trained Wanees on Egyptian Arabic. We tested it.");
 
     // Setup like a chat showing AI being properly Egyptian
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, {
@@ -1033,8 +1033,8 @@ grids.forEach(g => {
 
     const turns = [
         { role: "Test prompt:", text: "احكيلي نكتة", color: C.text_light },
-        { role: "ARIA replied:", text: "ليه السمكة بقت مهندسة؟ 🐟\nعشان لقت نفسها في مياه عميقة!", color: C.teal_deep },
-        { role: "We thought:", text: "...ماشي يا ARIA. مش بطلة قوي بس على الأقل بالعامية.", color: C.text_light },
+        { role: "Wanees replied:", text: "ليه السمكة بقت مهندسة؟ 🐟\nعشان لقت نفسها في مياه عميقة!", color: C.teal_deep },
+        { role: "We thought:", text: "...ماشي يا Wanees. مش بطلة قوي بس على الأقل بالعامية.", color: C.text_light },
         { role: "Verdict:", text: "AI tone-locked. Egyptian dialect: ✓\nComedy career: still pending. 😅", color: C.purple },
     ];
     turns.forEach((t, i) => {
@@ -1062,7 +1062,7 @@ grids.forEach(g => {
         fontFace: FONT_TITLE, fontSize: 96, bold: true,
         color: C.teal_glow, align: "center"
     });
-    s.addText("ARIA — built with care for autistic children and their families.", {
+    s.addText("Wanees — built with care for autistic children and their families.", {
         x: 0.6, y: 4.0, w: 12, h: 0.5,
         fontFace: FONT_BODY, fontSize: 18, color: C.cyan, align: "center"
     });
@@ -1077,5 +1077,5 @@ grids.forEach(g => {
     });
 }
 
-pres.writeFile({ fileName: path.join(__dirname, "ARIA_Presentation_v2.pptx") })
+pres.writeFile({ fileName: path.join(__dirname, "WANEES_Presentation_v2.pptx") })
     .then(name => console.log(`Done: ${name}`));

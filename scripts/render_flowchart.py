@@ -1,4 +1,4 @@
-"""Render a single-image detailed flowchart of ARIA OS to FLOWCHART.png.
+"""Render a single-image detailed flowchart of Wanees OS to FLOWCHART.png.
 
 Run: py -3.11 scripts/render_flowchart.py
 """
@@ -25,7 +25,7 @@ fig.patch.set_facecolor("#0f1115")
 # Title
 ax.text(
     50, 98.4,
-    "ARIA OS — Full System Flowchart",
+    "Wanees OS — Full System Flowchart",
     ha="center", va="center",
     color="#ffffff", fontsize=26, fontweight="bold",
 )
@@ -116,11 +116,11 @@ box(ax, 90, 91, 14, 2.6, "SPEAKERS\n(TTS output)", "hw")
 # --------------------------------------------------------------------------- #
 section_header(ax, 50, 88, 92, "[ BOOT & KIOSK ]", "#a78bfa")
 box(ax, 10, 86, 14, 2.4, "main.py\nentry point", "boot", fw="bold")
-box(ax, 26, 86, 14, 2.4, "ARIAMainWindow\nfullscreen · frameless", "boot")
+box(ax, 26, 86, 14, 2.4, "WaneesMainWindow\nfullscreen · frameless", "boot")
 box(ax, 42, 86, 14, 2.4, "DB init\naria.db (SQLite)", "boot")
 box(ax, 58, 86, 14, 2.4, "load app_config.json\n+ providers state", "boot")
 box(ax, 74, 86, 14, 2.4, "Engine bootstrap\nConv · Face · Emotion", "boot")
-box(ax, 90, 86, 14, 2.4, "Show ARIAShell\n(home tiles)", "boot")
+box(ax, 90, 86, 14, 2.4, "Show WaneesShell\n(home tiles)", "boot")
 for x1, x2 in [(17, 19), (33, 35), (49, 51), (65, 67), (81, 83)]:
     arrow(ax, x1, 86, x2, 86)
 
@@ -312,7 +312,7 @@ box(ax, 94, 23, 12, 3, "device_config\napp_config.json", "storage")
 arrow(ax, 69, 23, 71, 23)
 arrow(ax, 85, 23, 88, 23)
 
-box(ax, 62, 19, 14, 3, "aria_os.log\nstructured ts log", "storage")
+box(ax, 62, 19, 14, 3, "wanees_os.log\nstructured ts log", "storage")
 box(ax, 78, 19, 14, 3, "crash.log\nuncaught excs", "storage")
 box(ax, 94, 19, 12, 3, "models/\nemotion .h5/.tflite", "storage")
 

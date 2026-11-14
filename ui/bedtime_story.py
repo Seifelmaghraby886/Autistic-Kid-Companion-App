@@ -1,5 +1,5 @@
 """
-ARIA AI Bedtime Story Generator
+Wanees AI Bedtime Story Generator
 Personalized calming stories with the child as the hero — TTS narration.
 """
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal, QThread, QObject, QTimer
 
-from ui.components import GlassCard, ARIAFaceWidget
+from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
@@ -187,17 +187,17 @@ class BedtimeStoryScreen(QWidget):
         sl.setSpacing(14)
 
         top = QHBoxLayout()
-        self._face = ARIAFaceWidget(size=90)
+        self._face = WaneesFaceWidget(size=90)
         self._face.set_expression("comfort")
         title_col = QVBoxLayout()
         self._story_title = QLabel("Choose a theme to begin...")
         self._story_title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
         self._story_title.setWordWrap(True)
-        self._aria_status = QLabel("ARIA will write a personal story for you 💙")
-        self._aria_status.setStyleSheet(f"font-size: 13px; color: {COLORS['teal_deep']}; font-weight: 600;")
-        self._aria_status.setWordWrap(True)
+        self._wanees_status = QLabel("Wanees will write a personal story for you 💙")
+        self._wanees_status.setStyleSheet(f"font-size: 13px; color: {COLORS['teal_deep']}; font-weight: 600;")
+        self._wanees_status.setWordWrap(True)
         title_col.addWidget(self._story_title)
-        title_col.addWidget(self._aria_status)
+        title_col.addWidget(self._wanees_status)
         top.addWidget(self._face)
         top.addLayout(title_col, 1)
         sl.addLayout(top)
@@ -258,7 +258,7 @@ class BedtimeStoryScreen(QWidget):
     def _generate(self, theme, name):
         self._story_title.setText(f"✨ Writing your story...")
         self._story_text.setPlainText("")
-        self._aria_status.setText("ARIA is thinking of a special story just for you...")
+        self._wanees_status.setText("Wanees is thinking of a special story just for you...")
         self._face.set_expression("thinking")
         self._read_btn.setEnabled(False)
 
@@ -272,7 +272,7 @@ class BedtimeStoryScreen(QWidget):
     def _on_story(self, title, body):
         self._story_title.setText(f"📖 {title}")
         self._story_text.setPlainText(body)
-        self._aria_status.setText("Your story is ready. Tap Narrate to hear it. 🌙")
+        self._wanees_status.setText("Your story is ready. Tap Narrate to hear it. 🌙")
         self._face.set_expression("comfort")
         self._read_btn.setEnabled(True)
         try:
@@ -292,7 +292,7 @@ class BedtimeStoryScreen(QWidget):
             try:
                 from speech.tts_engine import speak
                 speak(text, self._child_id, style="very_slow")
-                self._aria_status.setText("🔊 Reading your story softly...")
+                self._wanees_status.setText("🔊 Reading your story softly...")
             except Exception:
                 pass
 
@@ -300,6 +300,6 @@ class BedtimeStoryScreen(QWidget):
         try:
             from speech.tts_engine import stop_speaking
             stop_speaking()
-            self._aria_status.setText("Stopped.")
+            self._wanees_status.setText("Stopped.")
         except Exception:
             pass

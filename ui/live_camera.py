@@ -1,6 +1,6 @@
 """
-ARIA Live Camera Screen
-Real-time face detection, emotion classification, and ARIA response.
+Wanees Live Camera Screen
+Real-time face detection, emotion classification, and Wanees response.
 """
 
 import cv2
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QThread, QObject
 from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QFont, QPen, QPainterPath
 
-from ui.components import GlassCard, ARIAFaceWidget, EmotionBar, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, EmotionBar, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
 import database.db_manager as db
 
@@ -242,19 +242,19 @@ class LiveCameraScreen(QWidget):
 
         main.addLayout(left, 1)
 
-        # ── Right: ARIA + emotion bars
+        # ── Right: Wanees + emotion bars
         right = QVBoxLayout()
         right.setSpacing(14)
         right.setContentsMargins(0, 0, 0, 0)
 
-        # ARIA face
+        # Wanees face
         face_card = GlassCard(self, radius=22)
         face_layout = QVBoxLayout(face_card)
         face_layout.setContentsMargins(20, 20, 20, 20)
         face_layout.setAlignment(Qt.AlignCenter)
 
-        self._aria_face = ARIAFaceWidget(size=160)
-        face_layout.addWidget(self._aria_face, alignment=Qt.AlignCenter)
+        self._wanees_face = WaneesFaceWidget(size=160)
+        face_layout.addWidget(self._wanees_face, alignment=Qt.AlignCenter)
 
         self._emotion_name_lbl = QLabel("Detecting...")
         self._emotion_name_lbl.setAlignment(Qt.AlignCenter)
@@ -292,24 +292,24 @@ class LiveCameraScreen(QWidget):
 
         right.addWidget(bars_card)
 
-        # ARIA reaction card
+        # Wanees reaction card
         react_card = GlassCard(self, radius=20)
         react_layout = QVBoxLayout(react_card)
         react_layout.setContentsMargins(16, 14, 16, 14)
 
-        react_title = QLabel("ARIA SAYS")
+        react_title = QLabel("Wanees SAYS")
         react_title.setStyleSheet(f"""
             font-size: 10px; font-weight: 700;
             color: {COLORS['teal_deep']}; letter-spacing: 2px;
         """)
-        self._aria_says_lbl = QLabel("Start camera to begin detection.")
-        self._aria_says_lbl.setWordWrap(True)
-        self._aria_says_lbl.setStyleSheet(f"""
+        self._wanees_says_lbl = QLabel("Start camera to begin detection.")
+        self._wanees_says_lbl.setWordWrap(True)
+        self._wanees_says_lbl.setStyleSheet(f"""
             font-size: 13px; color: {COLORS['text']};
             line-height: 1.6; padding: 4px 0;
         """)
         react_layout.addWidget(react_title)
-        react_layout.addWidget(self._aria_says_lbl)
+        react_layout.addWidget(self._wanees_says_lbl)
 
         comfort_btn = QPushButton("🌿 Start Calm Zone")
         comfort_btn.setStyleSheet(f"""
@@ -486,7 +486,7 @@ class LiveCameraScreen(QWidget):
 
     def _on_emotion(self, emotion: str, confidence: float, probs: dict):
         self._current_emotion = emotion
-        self._aria_face.set_expression(emotion)
+        self._wanees_face.set_expression(emotion)
         self.emotion_updated.emit(emotion)
 
         color = get_emotion_color(emotion)
@@ -519,8 +519,8 @@ class LiveCameraScreen(QWidget):
             if bar_key in self._bars:
                 self._bars[bar_key].set_value(prob)
 
-        # ARIA reaction
-        self._set_aria_reaction(emotion, confidence)
+        # Wanees reaction
+        self._set_wanees_reaction(emotion, confidence)
 
         # Log and comfort check
         if confidence > 0.65:
@@ -535,7 +535,7 @@ class LiveCameraScreen(QWidget):
             else:
                 self._comfort_count = 0
 
-    def _set_aria_reaction(self, emotion, conf):
+    def _set_wanees_reaction(self, emotion, conf):
         lang = self._child_data.get("language", "en")
         child_name = self._child_data.get("name", "")
 
@@ -583,7 +583,7 @@ class LiveCameraScreen(QWidget):
         msg = lang_reactions.get(emotion, f"I see you. You're doing great!")
         if conf < 0.60:
             msg = "I can see your face but I'm not sure of the emotion yet..."
-        self._aria_says_lbl.setText(msg)
+        self._wanees_says_lbl.setText(msg)
 
     def _on_cam_error(self, msg: str):
         self._cam_view.set_no_camera_text(f"⚠️ {msg}")

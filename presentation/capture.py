@@ -1,4 +1,4 @@
-"""Capture screenshots of every ARIA screen for the presentation."""
+"""Capture screenshots of every Wanees screen for the presentation."""
 import sys, os, time
 sys.path.insert(0, str(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 

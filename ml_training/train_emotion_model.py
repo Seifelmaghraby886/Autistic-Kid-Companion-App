@@ -1,5 +1,5 @@
 """
-ARIA Emotion Model Training
+Wanees Emotion Model Training
 MobileNetV2-based emotion classifier with data augmentation, class weights, and early stopping.
 """
 
@@ -21,7 +21,7 @@ LEARNING_RATE = 1e-4
 
 
 def log(msg):
-    print(f"[ARIA Train] {msg}")
+    print(f"[Wanees Train] {msg}")
 
 
 def train(progress_callback=None, log_callback=None) -> dict:
@@ -34,7 +34,7 @@ def train(progress_callback=None, log_callback=None) -> dict:
         if log_callback:
             log_callback(msg)
 
-    emit_log("Starting ARIA emotion model training...")
+    emit_log("Starting Wanees emotion model training...")
 
     try:
         import tensorflow as tf

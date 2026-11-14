@@ -1,5 +1,5 @@
 """
-ARIA Egyptian Arabic Polisher
+Wanees Egyptian Arabic Polisher
 Converts common Modern Standard Arabic (MSA) phrases to Egyptian colloquial.
 Acts as a safety net when the AI slips into MSA.
 """

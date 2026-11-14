@@ -1,5 +1,5 @@
 """
-ARIA Gemini AI Client
+Wanees Gemini AI Client
 Structured AI responses with safety filtering and child profile adaptation.
 """
 
@@ -11,7 +11,7 @@ from pathlib import Path
 import database.db_manager as db
 from ai.prompt_builder import build_system_prompt, build_user_message
 from ai.safety_filter import InputSafetyFilter, OutputSafetyFilter
-from ai.response_parser import parse_aria_response
+from ai.response_parser import parse_wanees_response
 
 
 OFFLINE_RESPONSES = {
@@ -59,7 +59,7 @@ def _load_api_key():
         return ""
 
 
-def get_aria_response(
+def get_wanees_response(
     user_message: str,
     child_id: int,
     current_emotion: str = "neutral",
@@ -68,12 +68,12 @@ def get_aria_response(
     chat_history: list = None,
 ) -> dict:
     """Route through multi-provider chain (Gemini → Groq → Claude → GPT)."""
-    from ai.multi_provider import get_aria_response as _multi
+    from ai.multi_provider import get_wanees_response as _multi
     return _multi(user_message, child_id, current_emotion, current_mode,
                   current_activity, chat_history=chat_history)
 
 
-def _legacy_get_aria_response(
+def _legacy_get_wanees_response(
     user_message: str,
     child_id: int,
     current_emotion: str = "neutral",
@@ -154,7 +154,7 @@ def _legacy_get_aria_response(
             print(f"[Response.text failed: {e}, candidates: {response.candidates}]")
             raw_text = ""
 
-        result = parse_aria_response(raw_text)
+        result = parse_wanees_response(raw_text)
         # Debug
         if result.get("reason") == "parse_fallback":
             print(f"[Parse fallback hit. Raw response: {raw_text[:300]}]")
@@ -169,7 +169,7 @@ def _legacy_get_aria_response(
 
     except Exception as e:
         err_str = str(e).lower()
-        print(f"[ARIA AI Error] {e}")
+        print(f"[Wanees AI Error] {e}")
 
         # Rate limit / quota
         if "quota" in err_str or "429" in err_str or "rate" in err_str:

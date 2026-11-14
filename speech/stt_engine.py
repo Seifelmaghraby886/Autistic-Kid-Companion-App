@@ -1,5 +1,5 @@
 """
-ARIA STT Engine — Voice Activity Detection + auto-stop on silence.
+Wanees STT Engine — Voice Activity Detection + auto-stop on silence.
 """
 
 import threading
@@ -17,7 +17,7 @@ try:
     from core.log import log as _stt_log
 except Exception:
     def _stt_log(m):
-        print(f"[ARIA-OS] {m}", flush=True)
+        print(f"[WANEES-OS] {m}", flush=True)
 
 
 LANG_CODES = {

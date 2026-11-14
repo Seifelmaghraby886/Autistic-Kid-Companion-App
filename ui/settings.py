@@ -1,5 +1,5 @@
 """
-ARIA Settings Screen
+Wanees Settings Screen
 API key, device config, voice, model training launcher.
 """
 
@@ -164,7 +164,7 @@ class SettingsScreen(QWidget):
         pcl.setContentsMargins(24, 18, 24, 18)
         pcl.addWidget(self._section_label("Active AI Provider"))
         info = QLabel(
-            "Choose your primary AI. ARIA will automatically fall back to others if rate-limited.\n"
+            "Choose your primary AI. Wanees will automatically fall back to others if rate-limited.\n"
             "🌟 Recommendation: Add Groq for FREE high-volume backup."
         )
         info.setStyleSheet(f"font-size: 12px; color: {COLORS['text_light']}; line-height: 1.6;")
@@ -562,7 +562,7 @@ class SettingsScreen(QWidget):
         cl.addWidget(self._section_label("Privacy Controls"))
 
         notice = QLabel(
-            "ARIA is an assistive companion system. It does not diagnose or treat autism.\n"
+            "Wanees is an assistive companion system. It does not diagnose or treat autism.\n"
             "It supports communication, emotional regulation, routine, and parent-supervised interaction.\n\n"
             "Audio/video are NOT saved by default.\n"
             "Emotion predictions and session summaries can be saved locally."

@@ -1,5 +1,5 @@
 """
-ARIA Database Manager
+Wanees Database Manager
 SQLite-based persistent storage for all profiles, sessions, and logs.
 """
 
@@ -14,7 +14,32 @@ from datetime import datetime
 from pathlib import Path
 
 
-DB_PATH = Path(__file__).parent / "aria.db"
+# WANEES_DB points the whole app at another database file — the automated
+# tests use it so they never touch a real child's data.
+DB_PATH = Path(os.environ.get("WANEES_DB") or Path(__file__).parent / "wanees.db")
+_LEGACY_DB_PATH = Path(__file__).parent / "aria.db"
+
+
+def _adopt_legacy_database():
+    """One-time rename: the app used to be called ARIA and stored aria.db.
+
+    The file is moved (never copied over an existing wanees.db), so every
+    profile, log and memory carries over untouched.
+    """
+    if os.environ.get("WANEES_DB") or DB_PATH.exists() or not _LEGACY_DB_PATH.exists():
+        return
+    try:
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            old = Path(str(_LEGACY_DB_PATH) + suffix)
+            if old.exists():
+                old.rename(str(DB_PATH) + suffix)
+    except OSError as e:  # locked by another process — keep running on a copy
+        import shutil
+        shutil.copy2(_LEGACY_DB_PATH, DB_PATH)
+        print(f"[db] legacy database copied instead of moved: {e}")
+
+
+_adopt_legacy_database()
 
 
 # Connections opened during the current db_manager call, per thread — lets
@@ -154,7 +179,7 @@ def init_database():
             child_id         INTEGER REFERENCES children(child_id),
             timestamp        TEXT DEFAULT CURRENT_TIMESTAMP,
             user_message     TEXT,
-            aria_reply       TEXT,
+            wanees_reply       TEXT,
             detected_emotion TEXT,
             suggested_activity TEXT,
             comfort_mode     INTEGER DEFAULT 0
@@ -175,7 +200,80 @@ def init_database():
         );
     """)
     conn.commit()
+    _run_migrations(conn)
     conn.close()
+
+
+# ─── Schema migrations ───────────────────────────────────────────────────────
+# Each entry runs once, in order; the applied count is stored in
+# PRAGMA user_version so an existing robot upgrades in place on next boot.
+
+def _m1_rename_reply_column(conn):
+    """ARIA -> Wanees rename: chat_logs.aria_reply becomes wanees_reply."""
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(chat_logs)")]
+    if "aria_reply" in cols and "wanees_reply" not in cols:
+        conn.execute("ALTER TABLE chat_logs RENAME COLUMN aria_reply TO wanees_reply")
+
+
+def _m2_robot_tables(conn):
+    """Per-child robot preferences, AAC customisation, schedule, interaction log."""
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS robot_prefs (
+            child_id INTEGER PRIMARY KEY REFERENCES children(child_id),
+            data     TEXT DEFAULT '{}'
+        );
+        CREATE TABLE IF NOT EXISTS aac_custom_cards (
+            card_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+            child_id INTEGER REFERENCES children(child_id),
+            category TEXT NOT NULL,
+            emoji    TEXT DEFAULT '⭐',
+            label    TEXT NOT NULL,
+            speech   TEXT DEFAULT '',
+            position INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS aac_hidden_cards (
+            child_id INTEGER REFERENCES children(child_id),
+            card_key TEXT NOT NULL,
+            PRIMARY KEY (child_id, card_key)
+        );
+        CREATE TABLE IF NOT EXISTS schedule_items (
+            item_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+            child_id  INTEGER REFERENCES children(child_id),
+            position  INTEGER DEFAULT 0,
+            emoji     TEXT DEFAULT '⭐',
+            label     TEXT NOT NULL,
+            note      TEXT DEFAULT '',
+            color     TEXT DEFAULT '#38B8B0',
+            done_date TEXT DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS interaction_log (
+            log_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            child_id  INTEGER,
+            timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
+            kind      TEXT,
+            detail    TEXT
+        );
+    """)
+
+
+def _m3_default_voice(conn):
+    """Profiles created before the rename stored the old automatic voice
+    (a female voice per language). Clear exactly those automatic values so
+    Wanees's own default voice applies; a voice a parent picked that differs
+    from the old automatic one is kept."""
+    conn.execute("UPDATE voice_settings SET voice_name='' WHERE voice_name IN "
+                 "('en-US-JennyNeural', 'ar-EG-SalmaNeural', 'de-DE-KatjaNeural')")
+
+
+_MIGRATIONS = [_m1_rename_reply_column, _m2_robot_tables, _m3_default_voice]
+
+
+def _run_migrations(conn):
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    for i, step in enumerate(_MIGRATIONS[version:], start=version + 1):
+        step(conn)
+        conn.execute(f"PRAGMA user_version = {i}")
+        conn.commit()
 
 
 # ─── Parents ────────────────────────────────────────────────────────────────
@@ -248,12 +346,9 @@ def create_child(parent_id, name, age, language="en",
     conn.commit()
     child_id = c.lastrowid
 
-    # Pick default voice based on language
-    default_voice = {
-        "en": "en-US-JennyNeural",
-        "ar": "ar-EG-SalmaNeural",
-        "de": "de-DE-KatjaNeural",
-    }.get(language, "en-US-JennyNeural")
+    # No per-child voice by default: Wanees's configured voice is used
+    # (speech/tts_engine.default_voice) until a parent picks one in settings.
+    default_voice = ""
 
     # Initialize related tables
     c.execute("INSERT OR IGNORE INTO child_preferences (child_id) VALUES (?)", (child_id,))
@@ -317,7 +412,7 @@ def clear_child_history(child_id):
     Use this when a parent wants a 'fresh start' without losing setup.
     """
     conn = get_connection()
-    for tbl in ("emotion_logs", "chat_logs", "sessions"):
+    for tbl in ("emotion_logs", "chat_logs", "sessions", "interaction_log"):
         conn.execute(f"DELETE FROM {tbl} WHERE child_id=?", (child_id,))
     conn.commit()
     conn.close()
@@ -344,6 +439,8 @@ def delete_child(child_id):
             "emotion_logs", "chat_logs", "sessions",
             "child_preferences", "device_settings",
             "voice_settings", "ai_memory",
+            "robot_prefs", "aac_custom_cards", "aac_hidden_cards",
+            "schedule_items", "interaction_log",
         ):
             conn.execute(f"DELETE FROM {tbl} WHERE child_id=?", (child_id,))
         conn.execute("DELETE FROM children WHERE child_id=?", (child_id,))
@@ -520,14 +617,14 @@ def get_today_emotion_summary(child_id):
 
 # ─── Chat Logs ───────────────────────────────────────────────────────────────
 
-def log_chat(child_id, user_msg, aria_reply, detected_emotion="neutral",
+def log_chat(child_id, user_msg, wanees_reply, detected_emotion="neutral",
              suggested_activity="none", comfort_mode=False):
     conn = get_connection()
     conn.execute("""
-        INSERT INTO chat_logs (child_id, timestamp, user_message, aria_reply,
+        INSERT INTO chat_logs (child_id, timestamp, user_message, wanees_reply,
                                detected_emotion, suggested_activity, comfort_mode)
         VALUES (?,?,?,?,?,?,?)
-    """, (child_id, datetime.now().isoformat(), user_msg, aria_reply,
+    """, (child_id, datetime.now().isoformat(), user_msg, wanees_reply,
           detected_emotion, suggested_activity, int(comfort_mode)))
     conn.commit()
     conn.close()
@@ -591,12 +688,209 @@ def set_setting(key, value):
     conn.close()
 
 
+# ─── Robot preferences (per child: sensory, audio, privacy) ──────────────────
+
+DEFAULT_ROBOT_PREFS = {
+    # audio — 0..1; the master value is a hard ceiling for every channel
+    "master_volume": 0.7, "speech_volume": 0.9, "music_volume": 0.35,
+    "sfx_volume": 0.4, "music_enabled": True, "sfx_enabled": True,
+    # sensory
+    "animation_level": "normal",      # off | low | normal
+    "interaction_speed": "normal",    # slow | normal
+    # privacy — a parent must switch these on; nothing listens/watches before
+    "microphone_enabled": True, "hands_free_listening": True,
+    "camera_enabled": True, "emotion_observation": False,
+    "cloud_ai_enabled": True, "cloud_vision_enabled": False,
+    "remember_conversations": True,
+    "memory_retention_days": 30,
+}
+
+
+def get_robot_prefs(child_id):
+    """Per-child robot preferences merged over the defaults."""
+    prefs = dict(DEFAULT_ROBOT_PREFS)
+    if child_id is None:
+        return prefs
+    conn = get_connection()
+    row = conn.execute("SELECT data FROM robot_prefs WHERE child_id=?",
+                       (child_id,)).fetchone()
+    conn.close()
+    if row:
+        try:
+            prefs.update(json.loads(row["data"] or "{}"))
+        except Exception:
+            pass
+    return prefs
+
+
+def update_robot_prefs(child_id, **kwargs):
+    prefs = get_robot_prefs(child_id)
+    prefs.update({k: v for k, v in kwargs.items() if k in DEFAULT_ROBOT_PREFS})
+    conn = get_connection()
+    conn.execute("INSERT OR REPLACE INTO robot_prefs (child_id, data) VALUES (?,?)",
+                 (child_id, json.dumps(prefs)))
+    conn.commit()
+    conn.close()
+    return prefs
+
+
+# ─── AAC customisation ───────────────────────────────────────────────────────
+
+def list_custom_aac_cards(child_id):
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM aac_custom_cards WHERE child_id=? ORDER BY position, card_id",
+        (child_id,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_custom_aac_card(child_id, category, label, emoji="⭐", speech=""):
+    conn = get_connection()
+    cur = conn.execute(
+        "INSERT INTO aac_custom_cards (child_id, category, emoji, label, speech) "
+        "VALUES (?,?,?,?,?)", (child_id, category, emoji, label.strip(), speech.strip()))
+    conn.commit()
+    card_id = cur.lastrowid
+    conn.close()
+    return card_id
+
+
+def delete_custom_aac_card(card_id):
+    conn = get_connection()
+    conn.execute("DELETE FROM aac_custom_cards WHERE card_id=?", (card_id,))
+    conn.commit()
+    conn.close()
+
+
+def get_hidden_aac_cards(child_id):
+    conn = get_connection()
+    rows = conn.execute("SELECT card_key FROM aac_hidden_cards WHERE child_id=?",
+                        (child_id,)).fetchall()
+    conn.close()
+    return {r["card_key"] for r in rows}
+
+
+def set_aac_card_hidden(child_id, card_key, hidden):
+    conn = get_connection()
+    if hidden:
+        conn.execute("INSERT OR IGNORE INTO aac_hidden_cards (child_id, card_key) "
+                     "VALUES (?,?)", (child_id, card_key))
+    else:
+        conn.execute("DELETE FROM aac_hidden_cards WHERE child_id=? AND card_key=?",
+                     (child_id, card_key))
+    conn.commit()
+    conn.close()
+
+
+# ─── Visual schedule ─────────────────────────────────────────────────────────
+
+def get_schedule(child_id):
+    """The child's routine, in order. `done` is true only for today's ticks."""
+    today = datetime.now().date().isoformat()
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM schedule_items WHERE child_id=? ORDER BY position, item_id",
+        (child_id,)).fetchall()
+    conn.close()
+    items = []
+    for r in rows:
+        d = dict(r)
+        d["done"] = d.get("done_date") == today
+        items.append(d)
+    return items
+
+
+def add_schedule_item(child_id, label, emoji="⭐", note="", color="#38B8B0"):
+    conn = get_connection()
+    pos = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM schedule_items "
+                       "WHERE child_id=?", (child_id,)).fetchone()[0]
+    cur = conn.execute(
+        "INSERT INTO schedule_items (child_id, position, emoji, label, note, color) "
+        "VALUES (?,?,?,?,?,?)", (child_id, pos, emoji, label.strip(), note, color))
+    conn.commit()
+    item_id = cur.lastrowid
+    conn.close()
+    return item_id
+
+
+def delete_schedule_item(item_id):
+    conn = get_connection()
+    conn.execute("DELETE FROM schedule_items WHERE item_id=?", (item_id,))
+    conn.commit()
+    conn.close()
+
+
+def move_schedule_item(item_id, delta):
+    """Move an item up (-1) or down (+1) within its child's routine."""
+    conn = get_connection()
+    row = conn.execute("SELECT child_id FROM schedule_items WHERE item_id=?",
+                       (item_id,)).fetchone()
+    if row:
+        ids = [r[0] for r in conn.execute(
+            "SELECT item_id FROM schedule_items WHERE child_id=? "
+            "ORDER BY position, item_id", (row["child_id"],))]
+        i = ids.index(item_id)
+        j = max(0, min(len(ids) - 1, i + delta))
+        ids[i], ids[j] = ids[j], ids[i]
+        for pos, iid in enumerate(ids):
+            conn.execute("UPDATE schedule_items SET position=? WHERE item_id=?",
+                         (pos, iid))
+        conn.commit()
+    conn.close()
+
+
+def set_schedule_done(item_id, done):
+    conn = get_connection()
+    conn.execute("UPDATE schedule_items SET done_date=? WHERE item_id=?",
+                 (datetime.now().date().isoformat() if done else "", item_id))
+    conn.commit()
+    conn.close()
+
+
+# ─── Interaction log (parent-visible history of what the child chose) ────────
+
+def log_interaction(child_id, kind, detail=""):
+    conn = get_connection()
+    conn.execute("INSERT INTO interaction_log (child_id, timestamp, kind, detail) "
+                 "VALUES (?,?,?,?)",
+                 (child_id, datetime.now().isoformat(), kind, str(detail)[:300]))
+    conn.commit()
+    conn.close()
+
+
+def get_interactions(child_id, limit=100):
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT * FROM interaction_log WHERE child_id=? ORDER BY log_id DESC LIMIT ?",
+        (child_id, limit)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def purge_old_history(child_id, days):
+    """Data retention: drop chat / emotion / interaction rows older than `days`."""
+    from datetime import timedelta
+    cutoff = (datetime.now() - timedelta(days=int(days))).isoformat()
+    conn = get_connection()
+    n = 0
+    for table in ("chat_logs", "emotion_logs", "interaction_log"):
+        n += conn.execute(f"DELETE FROM {table} WHERE child_id=? AND timestamp<?",
+                          (child_id, cutoff)).rowcount
+    conn.commit()
+    conn.close()
+    return n
+
+
 # Every public function gets the leaked-connection guard. get_connection is
 # excluded: its caller owns the connection it returns.
 for _name, _obj in list(globals().items()):
     if (isinstance(_obj, types.FunctionType) and _obj.__module__ == __name__
             and _name not in ("get_connection", "hash_pin",
-                              "_closes_leaked_connections")):
+                              "_closes_leaked_connections",
+                              "_adopt_legacy_database", "_run_migrations",
+                              "_m1_rename_reply_column", "_m2_robot_tables",
+                              "_m3_default_voice")):
         globals()[_name] = _closes_leaked_connections(_obj)
 
 # Initialize on import

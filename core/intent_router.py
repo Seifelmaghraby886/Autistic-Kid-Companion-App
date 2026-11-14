@@ -1,5 +1,5 @@
 """
-ARIA Intent Router
+Wanees Intent Router
 ==================
 Turns a transcribed voice line into an action decision. Pure functions — no
 Qt, no I/O — so it is trivially testable and fast.
@@ -12,7 +12,7 @@ Qt, no I/O — so it is trivially testable and fast.
 Design intent: the router is deliberately conservative. A bare keyword inside
 a sentence ("I like to play with my dog") must NOT hijack the conversation and
 open a screen. Navigation fires only when the child clearly asks for it —
-either with the wake word ("ARIA, open games") or an explicit open verb
+either with the wake word ("Wanees, open games") or an explicit open verb
 ("open games", "I want the calm zone", "عايز ألعب").
 
 Languages: English, Egyptian Arabic (عامية), German.
@@ -36,12 +36,15 @@ def normalize(text: str) -> str:
     t = (t.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
            .replace("ى", "ي").replace("ة", "ه").replace("ﻻ", "لا"))
     t = re.sub(r"[^\w؀-ۿ\s]", " ", t)
+    t = re.sub("[،؛؟٪-٭۔]", " ", t)  # Arabic ، ؛ ؟ ٪ ۔
     t = re.sub(r"\s+", " ", t).strip()
     return t
 
 
 # ── Vocabularies ──────────────────────────────────────────────────────
-WAKE_WORDS = ["aria", "ariya", "areya", "ariia", "arya", "اريا", "ارىا", "اريه"]
+# Spellings STT engines produce for "Wanees" / "ونيس" (Arabic is normalised first).
+WAKE_WORDS = ["wanees", "wanis", "wanes", "waneese", "wanice", "wannis", "wanies",
+              "ونيس", "يا ونيس", "وانيس", "ونس", "ونيسي"]
 _STRIP_TOKENS = set(WAKE_WORDS) | {"os", "يا"}
 
 OPEN_VERBS = [
@@ -197,7 +200,7 @@ def route(text: str):
     if short and _has_phrase(norm, REPEAT_WORDS):
         return ("command", "repeat")
 
-    # 2) Explicit navigation ("ARIA open games", "I want the calm zone").
+    # 2) Explicit navigation ("Wanees open games", "I want the calm zone").
     dest = detect_navigation(raw)
     if dest:
         return ("navigate", dest)

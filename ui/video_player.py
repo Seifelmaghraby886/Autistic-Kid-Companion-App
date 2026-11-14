@@ -1,5 +1,5 @@
 """
-ARIA Embedded YouTube Player
+Wanees Embedded YouTube Player
 Uses QtWebEngine to embed YouTube videos in-app for tutorials.
 """
 

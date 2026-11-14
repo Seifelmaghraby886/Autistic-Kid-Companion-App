@@ -1,4 +1,4 @@
-# ARIA OS — Tech Options Considered (long list)
+# Wanees OS — Tech Options Considered (long list)
 
 For each layer we surveyed the credible alternatives, then committed.
 This is the "why we picked X, and what we knowingly rejected" reference
@@ -8,7 +8,7 @@ for the defence.
 
 ## TTS — text-to-speech
 
-ARIA must speak in **natural Egyptian Arabic**, handle **English words
+Wanees must speak in **natural Egyptian Arabic**, handle **English words
 mixed inside Arabic sentences** (Arabic media is full of "okay", "online",
 "yalla habibi"), carry warm **emotional inflection** for an autistic child,
 and degrade gracefully when there's no internet.
@@ -62,7 +62,7 @@ and degrade gracefully when there's no internet.
 
 ### Why ElevenLabs
 
-The other eight are *fine* but **none of them are kind**. ARIA's whole
+The other eight are *fine* but **none of them are kind**. Wanees's whole
 identity is a warm older-sibling voice speaking Egyptian Arabic, and
 ElevenLabs is the only engine that does that today. We keep edge-tts as
 the free fallback and pyttsx3 as the offline last resort, all toggleable
@@ -132,7 +132,7 @@ and a single window hosting 25+ tool screens by stack-swapping.
 ### ✓ **10. PySide6 / Qt 6 (for Python)** — chosen
 * **Pros:** native desktop performance, animations at 60 fps with
   particles + face + mic-bar + camera; **`QPainter` custom drawing** (the
-  ARIA face, breathing circle, glassmorphic cards are *painted*, not
+  Wanees face, breathing circle, glassmorphic cards are *painted*, not
   images); **signals + threads** so STT / AI / camera talk to the UI
   safely; kiosk + RTL are stock Qt features.
 * **Cons:** larger learning curve than Tkinter; LGPL licensing (we link,
@@ -149,7 +149,7 @@ performance, real custom paint and true kiosk + RTL. One config flag
 
 ## Backend — language, storage and architecture
 
-"Backend" here = **runtime + data layer + business logic**. ARIA needs to
+"Backend" here = **runtime + data layer + business logic**. Wanees needs to
 run ML workloads (Whisper STT, TensorFlow emotion CNN, OpenCV face
 detection) on a normal laptop CPU; call seven AI vendor SDKs; persist
 per-child memory, chat history, emotion logs, sessions safely across power
@@ -220,7 +220,7 @@ cuts; and keep working **offline** as much as physically possible.
     `faster-whisper`, `tensorflow`, `opencv-python`, `anthropic`,
     `google-generativeai`, `groq`, `pygame`, `edge-tts` — all first-class.
   * **SQLite** ships in the standard library — zero install, **one file**
-    (`database/aria.db`), **ACID-safe**, fast enough for one family, easy
+    (`database/wanees.db`), **ACID-safe**, fast enough for one family, easy
     to back up by copying a file.
   * Our `core/` package is a small **custom OS engine** —
     `conversation.py`, `auto_listening_engine.py`, `intent_router.py`,

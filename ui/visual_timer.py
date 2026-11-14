@@ -1,5 +1,5 @@
 """
-ARIA Visual Timer — autism-friendly time visualization.
+Wanees Visual Timer — autism-friendly time visualization.
 Time Timer-style countdown with shrinking colored area + warnings.
 """
 
@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QPointF, QRectF
 from PySide6.QtGui import QPainter, QColor, QFont, QPen, QPainterPath, QRadialGradient
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
 
@@ -266,7 +266,7 @@ class VisualTimerScreen(QWidget):
         left.addWidget(ctl_card)
         body.addLayout(left, 2)
 
-        # ── RIGHT: Presets + ARIA + custom
+        # ── RIGHT: Presets + Wanees + custom
         right = QVBoxLayout()
         right.setSpacing(14)
 
@@ -274,13 +274,13 @@ class VisualTimerScreen(QWidget):
         fc = QVBoxLayout(face_card)
         fc.setContentsMargins(20, 18, 20, 18)
         fc.setAlignment(Qt.AlignCenter)
-        self._face = ARIAFaceWidget(size=110)
+        self._face = WaneesFaceWidget(size=110)
         fc.addWidget(self._face, alignment=Qt.AlignCenter)
-        self._aria_msg = QLabel("Pick a time below or set your own.")
-        self._aria_msg.setAlignment(Qt.AlignCenter)
-        self._aria_msg.setWordWrap(True)
-        self._aria_msg.setStyleSheet(f"font-size: 13px; font-weight: 600; color: {COLORS['teal_deep']};")
-        fc.addWidget(self._aria_msg)
+        self._wanees_msg = QLabel("Pick a time below or set your own.")
+        self._wanees_msg.setAlignment(Qt.AlignCenter)
+        self._wanees_msg.setWordWrap(True)
+        self._wanees_msg.setStyleSheet(f"font-size: 13px; font-weight: 600; color: {COLORS['teal_deep']};")
+        fc.addWidget(self._wanees_msg)
         right.addWidget(face_card)
 
         preset_card = GlassCard(self, radius=20)
@@ -342,35 +342,35 @@ class VisualTimerScreen(QWidget):
 
     def _set_preset(self, mins, name):
         self._timer_circle.set_minutes(mins)
-        self._aria_msg.setText(f"Set to {mins} min. Press Start when ready! ⏱")
+        self._wanees_msg.setText(f"Set to {mins} min. Press Start when ready! ⏱")
         self._face.set_expression("calm")
 
     def _set_custom(self):
         m = self._mins_spin.value()
         self._timer_circle.set_minutes(m)
-        self._aria_msg.setText(f"Set to {m} min. Press Start when ready! ⏱")
+        self._wanees_msg.setText(f"Set to {m} min. Press Start when ready! ⏱")
 
     def _toggle_timer(self):
         if self._timer_circle.is_running():
             self._timer_circle.pause()
             self._start_btn.setText("▶  Resume")
             self._face.set_expression("calm")
-            self._aria_msg.setText("Paused. Press Resume to continue.")
+            self._wanees_msg.setText("Paused. Press Resume to continue.")
         else:
             self._timer_circle.start()
             self._start_btn.setText("⏸  Pause")
             self._face.set_expression("listening")
-            self._aria_msg.setText("Timer running. I'll let you know!")
+            self._wanees_msg.setText("Timer running. I'll let you know!")
 
     def _reset(self):
         self._timer_circle.reset()
         self._start_btn.setText("▶  Start")
         self._face.set_expression("calm")
-        self._aria_msg.setText("Reset. Pick a new time!")
+        self._wanees_msg.setText("Reset. Pick a new time!")
 
     def _on_halfway(self):
         self._face.set_expression("happy")
-        self._aria_msg.setText("Halfway there! You're doing great! 🌟")
+        self._wanees_msg.setText("Halfway there! You're doing great! 🌟")
         try:
             from speech.tts_engine import speak
             speak("You are halfway there!", self._child_id)
@@ -379,7 +379,7 @@ class VisualTimerScreen(QWidget):
 
     def _on_final(self):
         self._face.set_expression("thinking")
-        self._aria_msg.setText("30 seconds left. Almost done! ⚡")
+        self._wanees_msg.setText("30 seconds left. Almost done! ⚡")
         try:
             from speech.tts_engine import speak
             speak("Thirty seconds left.", self._child_id)
@@ -388,7 +388,7 @@ class VisualTimerScreen(QWidget):
 
     def _on_done(self):
         self._face.set_expression("happy")
-        self._aria_msg.setText("🎉 Time's up! Great job!")
+        self._wanees_msg.setText("🎉 Time's up! Great job!")
         self._start_btn.setText("▶  Start")
         try:
             from speech.tts_engine import speak

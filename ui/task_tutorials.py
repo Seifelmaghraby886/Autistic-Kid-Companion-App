@@ -1,5 +1,5 @@
 """
-ARIA Visual Task Tutorials
+Wanees Visual Task Tutorials
 Animated cartoon-style step-by-step ADL (Activities of Daily Living) lessons.
 Each step shown with custom Qt animation + TTS narration.
 """
@@ -14,7 +14,7 @@ from PySide6.QtGui import (
     QPainter, QColor, QFont, QPen, QPainterPath, QLinearGradient, QRadialGradient
 )
 
-from ui.components import GlassCard, ARIAFaceWidget
+from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
@@ -476,9 +476,9 @@ TUTORIALS = {
             {"en": "Put on your pajamas.",
              "ar": "البس بيجامتك.",
              "de": "Zieh deinen Schlafanzug an."},
-            {"en": "Read a story or hear one from ARIA.",
-             "ar": "اقرا قصة أو خلي أريا تحكيلك.",
-             "de": "Lies eine Geschichte oder ARIA erzählt dir eine."},
+            {"en": "Read a story or hear one from Wanees.",
+             "ar": "اقرا قصة أو خلي ونيس تحكيلك.",
+             "de": "Lies eine Geschichte oder Wanees erzählt dir eine."},
             {"en": "Close your eyes. Goodnight!",
              "ar": "اقفل عينيك. تصبح على خير!",
              "de": "Schließe die Augen. Gute Nacht!"},

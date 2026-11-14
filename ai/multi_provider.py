@@ -1,5 +1,5 @@
 """
-ARIA Multi-Provider AI Client
+Wanees Multi-Provider AI Client
 Supports Gemini, Groq, Anthropic, OpenAI — automatic fallback chain.
 """
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import database.db_manager as db
 from ai.prompt_builder import build_system_prompt
 from ai.safety_filter import InputSafetyFilter, OutputSafetyFilter
-from ai.response_parser import parse_aria_response
+from ai.response_parser import parse_wanees_response
 from core.provider_control import enabled_in
 
 
@@ -42,7 +42,7 @@ OFFLINE_RESPONSES = {
 }
 
 
-def get_aria_response(user_message, child_id, current_emotion="neutral",
+def get_wanees_response(user_message, child_id, current_emotion="neutral",
                      current_mode="home", current_activity="none",
                      chat_history=None):
     """Main entry: routes to active provider, falls back through chain."""
@@ -56,13 +56,22 @@ def get_aria_response(user_message, child_id, current_emotion="neutral",
     if InputSafetyFilter.is_blocked(safe_msg):
         return _safety_response(lang)
 
+    # Parent switch: with cloud AI off nothing the child says leaves the robot.
+    if not db.get_robot_prefs(child_id).get("cloud_ai_enabled", True):
+        from ai.local_companion import reply as local_reply
+        return OutputSafetyFilter.check(local_reply(safe_msg, child), lang)
+
     cfg = _load_config()
     provider = cfg.get("ai_provider", "gemini").lower()
     system_prompt = build_system_prompt(child, prefs, memory,
                                         current_emotion, current_mode, current_activity)
 
     # Cache check first (avoids API call entirely for common phrases)
-    cached = _check_response_cache(safe_msg, lang)
+    # Only for the very first line of a conversation: once there is history a
+    # cached reply would ignore the context, and it is kept per child so one
+    # child's personalised answer is never replayed to another.
+    cache_key = f"{child_id}:{safe_msg}"
+    cached = None if chat_history else _check_response_cache(cache_key, lang)
     if cached:
         return cached
 
@@ -80,6 +89,8 @@ def get_aria_response(user_message, child_id, current_emotion="neutral",
 
     last_error = None
     for fn in chain:
+        if _provider_is_down(fn.__name__):
+            continue
         try:
             result = fn(safe_msg, system_prompt, cfg, lang, chat_history)
             if result:
@@ -91,15 +102,24 @@ def get_aria_response(user_message, child_id, current_emotion="neutral",
                         result["reply"] = polish_to_egyptian(result.get("reply", ""))
                     except Exception:
                         pass
-                cache_response(safe_msg, lang, result)
+                if not chat_history:
+                    cache_response(cache_key, lang, result)
                 return result
         except RateLimitError as e:
             last_error = e
+            _mark_provider_down(fn.__name__, 60)
             print(f"[{fn.__name__} rate-limited, falling back...]")
             continue
         except Exception as e:
             last_error = e
-            print(f"[{fn.__name__} failed: {e}]")
+            # A bad key / retired model will not fix itself in the next few
+            # minutes; a network blip might. Either way the child must not
+            # wait for the same dead provider on every sentence.
+            msg = str(e).lower()
+            auth = any(s in msg for s in ("401", "403", "invalid api key", "leaked",
+                                          "unauthorized", "permission"))
+            _mark_provider_down(fn.__name__, 900 if auth else 45)
+            print(f"[{fn.__name__} failed: {str(e)[:160]}]")
             continue
 
     # Save successful results to cache later (we add this when we have a result)
@@ -115,7 +135,38 @@ def get_aria_response(user_message, child_id, current_emotion="neutral",
         fb["reply"] = msgs.get(lang, msgs["en"])
         return fb
 
-    return OFFLINE_RESPONSES.get(lang, OFFLINE_RESPONSES["en"])
+    # No provider reachable — answer locally instead of repeating one line.
+    try:
+        from ai.local_companion import reply as local_reply
+        return OutputSafetyFilter.check(local_reply(safe_msg, child), lang)
+    except Exception:
+        return OFFLINE_RESPONSES.get(lang, OFFLINE_RESPONSES["en"])
+
+
+# ─── Circuit breaker ────────────────────────────────────────────────────
+_provider_down_until = {}
+
+
+def _provider_is_down(name: str) -> bool:
+    import time
+    return _provider_down_until.get(name, 0) > time.time()
+
+
+def _mark_provider_down(name: str, seconds: float):
+    import time
+    _provider_down_until[name] = time.time() + seconds
+
+
+def reset_provider_breakers():
+    """Called when a parent edits keys / switches so providers are retried."""
+    _provider_down_until.clear()
+
+
+def provider_health() -> dict:
+    """name -> seconds until it is tried again (0 = healthy)."""
+    import time
+    now = time.time()
+    return {k: max(0, int(v - now)) for k, v in _provider_down_until.items()}
 
 
 class RateLimitError(Exception):
@@ -157,7 +208,7 @@ def _call_gemini(user_msg, system_prompt, cfg, lang, chat_history=None):
             r = chat.send_message(user_msg, generation_config=gc)
         else:
             r = model.generate_content(user_msg, generation_config=gc)
-        return parse_aria_response(r.text.strip())
+        return parse_wanees_response(r.text.strip())
     except Exception as e:
         if "quota" in str(e).lower() or "429" in str(e) or "rate" in str(e).lower():
             raise RateLimitError(str(e))
@@ -185,7 +236,7 @@ def _call_groq(user_msg, system_prompt, cfg, lang, chat_history=None):
             max_tokens=1024,
             response_format={"type": "json_object"},
         )
-        return parse_aria_response(response.choices[0].message.content.strip())
+        return parse_wanees_response(response.choices[0].message.content.strip())
     except Exception as e:
         if "rate" in str(e).lower() or "quota" in str(e).lower() or "429" in str(e):
             raise RateLimitError(str(e))
@@ -213,7 +264,7 @@ def _call_anthropic(user_msg, system_prompt, cfg, lang, chat_history=None):
             messages=msgs,
         )
         text = response.content[0].text if response.content else ""
-        return parse_aria_response(text.strip())
+        return parse_wanees_response(text.strip())
     except Exception as e:
         if "rate" in str(e).lower() or "429" in str(e):
             raise RateLimitError(str(e))
@@ -241,7 +292,7 @@ def _call_openai(user_msg, system_prompt, cfg, lang, chat_history=None):
             max_tokens=1024,
             response_format={"type": "json_object"},
         )
-        return parse_aria_response(response.choices[0].message.content.strip())
+        return parse_wanees_response(response.choices[0].message.content.strip())
     except Exception as e:
         if "rate" in str(e).lower() or "429" in str(e):
             raise RateLimitError(str(e))
@@ -261,33 +312,44 @@ def _call_cerebras(user_msg, system_prompt, cfg, lang, chat_history=None):
         if chat_history:
             msgs.extend(chat_history)
         msgs.append({"role": "user", "content": user_msg})
-        response = requests.post(
-            "https://api.cerebras.ai/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": cfg.get("cerebras_model", "llama-3.3-70b"),
-                "messages": msgs,
-                "temperature": 0.7,
-                "max_tokens": 1024,
-                "response_format": {"type": "json_object"},
-            },
-            timeout=30,
-        )
+        headers = {"Authorization": f"Bearer {api_key}",
+                   "Content-Type": "application/json"}
+
+        def _post(model):
+            return requests.post(
+                "https://api.cerebras.ai/v1/chat/completions", headers=headers,
+                json={"model": model, "messages": msgs, "temperature": 0.7,
+                      "max_tokens": 1024,
+                      "response_format": {"type": "json_object"}},
+                timeout=20)
+
+        model = _cerebras_model.get("id") or cfg.get("cerebras_model", "gpt-oss-120b")
+        response = _post(model)
+        if response.status_code == 404:
+            # The configured model was retired. Ask the account which models
+            # exist and use the first one from now on.
+            listing = requests.get("https://api.cerebras.ai/v1/models",
+                                   headers=headers, timeout=10)
+            ids = [m.get("id") for m in listing.json().get("data", [])] if listing.ok else []
+            if ids:
+                _cerebras_model["id"] = ids[0]
+                print(f"[cerebras: model {model!r} is gone — using {ids[0]!r}]")
+                response = _post(ids[0])
         if response.status_code == 429:
             raise RateLimitError("Cerebras rate limit")
         response.raise_for_status()
         data = response.json()
         text = data["choices"][0]["message"]["content"]
-        return parse_aria_response(text)
+        return parse_wanees_response(text)
     except RateLimitError:
         raise
     except Exception as e:
         if "rate" in str(e).lower() or "429" in str(e) or "quota" in str(e).lower():
             raise RateLimitError(str(e))
         raise
+
+
+_cerebras_model = {}      # discovered replacement for a retired model name
 
 
 # ─── OpenRouter (free models available) ────────────────────────────────
@@ -309,8 +371,8 @@ def _call_openrouter(user_msg, system_prompt, cfg, lang, chat_history=None):
             headers={
                 "Authorization": f"Bearer {api_key}",
                 "Content-Type": "application/json",
-                "HTTP-Referer": "https://aria-companion.local",
-                "X-Title": "ARIA Autism Companion",
+                "HTTP-Referer": "https://wanees-companion.local",
+                "X-Title": "Wanees Autism Companion",
             },
             json={
                 "model": model,
@@ -325,7 +387,7 @@ def _call_openrouter(user_msg, system_prompt, cfg, lang, chat_history=None):
         response.raise_for_status()
         data = response.json()
         text = data["choices"][0]["message"]["content"]
-        return parse_aria_response(text)
+        return parse_wanees_response(text)
     except RateLimitError:
         raise
     except Exception as e:
@@ -364,7 +426,7 @@ def _call_ollama(user_msg, system_prompt, cfg, lang, chat_history=None):
         response.raise_for_status()
         data = response.json()
         text = data["message"]["content"]
-        return parse_aria_response(text)
+        return parse_wanees_response(text)
     except Exception as e:
         if "rate" in str(e).lower():
             raise RateLimitError(str(e))
@@ -399,6 +461,7 @@ _CACHE_MAX = 100
 
 def _check_response_cache(message, lang):
     """Return cached response for common greetings/casual phrases."""
+    prefix, _, message = message.rpartition(":")
     msg_lower = message.lower().strip()
     # Only cache ultra-common phrases (don't cache personal stuff)
     cacheable = {
@@ -409,13 +472,14 @@ def _check_response_cache(message, lang):
         "goodbye": "goodbye", "bye": "goodbye", "مع السلامة": "goodbye", "tschüss": "goodbye",
     }
     cat = cacheable.get(msg_lower)
-    if cat and (msg_lower, lang) in _response_cache:
-        return _response_cache[(msg_lower, lang)]
+    if cat and (prefix, msg_lower, lang) in _response_cache:
+        return _response_cache[(prefix, msg_lower, lang)]
     return None
 
 
 def cache_response(message, lang, response):
     """Save common response to memory cache."""
+    prefix, _, message = message.rpartition(":")
     msg_lower = message.lower().strip()
     cacheable_keys = {
         "hi", "hello", "hey", "أهلا", "اهلا", "السلام عليكم",
@@ -423,7 +487,7 @@ def cache_response(message, lang, response):
         "goodbye", "bye", "مع السلامة", "tschüss",
     }
     if msg_lower in cacheable_keys and len(_response_cache) < _CACHE_MAX:
-        _response_cache[(msg_lower, lang)] = response
+        _response_cache[(prefix, msg_lower, lang)] = response
 
 
 def generate_text(prompt: str, system: str = "", json_mode: bool = False,
@@ -501,7 +565,7 @@ def generate_text(prompt: str, system: str = "", json_mode: bool = False,
                     "https://openrouter.ai/api/v1/chat/completions",
                     headers={
                         "Authorization": f"Bearer {cfg['openrouter_api_key']}",
-                        "HTTP-Referer": "https://aria.local",
+                        "HTTP-Referer": "https://wanees.local",
                     },
                     json={
                         "model": cfg.get("openrouter_model", "meta-llama/llama-3.3-70b-instruct:free"),

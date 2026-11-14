@@ -1,4 +1,4 @@
-"""ARIA Emotion Smoothing — prevents rapid emotion jumps."""
+"""Wanees Emotion Smoothing — prevents rapid emotion jumps."""
 
 from collections import deque
 from datetime import datetime, timedelta

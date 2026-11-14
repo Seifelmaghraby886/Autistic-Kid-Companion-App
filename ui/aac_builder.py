@@ -1,7 +1,7 @@
 """
-ARIA AAC Sentence Builder
+Wanees AAC Sentence Builder
 Pictogram-based sentence construction for non-verbal autistic children.
-Tap symbols to build a sentence, then ARIA speaks it.
+Tap symbols to build a sentence, then Wanees speaks it.
 """
 
 from PySide6.QtWidgets import (
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QPainter, QColor, QFont, QPainterPath, QPen, QLinearGradient
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
 
@@ -337,7 +337,7 @@ class AACBuilderScreen(QWidget):
         except Exception:
             pass
         try:
-            db.log_chat(self._child_id, full_text, "[ARIA spoke]",
+            db.log_chat(self._child_id, full_text, "[Wanees spoke]",
                         detected_emotion="calm",
                         suggested_activity="aac",
                         comfort_mode=False)

@@ -1,11 +1,11 @@
 """
-ARIA OS — Face Input Engine
+Wanees OS — Face Input Engine
 ===========================
-Turns the camera into an INPUT channel, so a child can drive ARIA with no
+Turns the camera into an INPUT channel, so a child can drive Wanees with no
 touch — and, for non-verbal children, no speech either:
 
-  * presence  — a face appears  -> ARIA wakes;  the child leaves -> ARIA idles
-  * look      — the child turns toward the camera -> ARIA starts a listening
+  * presence  — a face appears  -> Wanees wakes;  the child leaves -> Wanees idles
+  * look      — the child turns toward the camera -> Wanees starts a listening
                 turn ("look-to-listen")
   * gestures  — a NOD means "yes", a SHAKE means "no"
 

@@ -1,7 +1,7 @@
-# ARIA OS
+# Wanees OS
 **Adaptive Robotic Interaction Assistant — a voice-first AI companion for autistic children.**
 
-A Windows desktop "operating app" that opens straight into ARIA's animated face. The child talks; ARIA listens, understands, replies, and opens any of 25+ tools by voice. The camera quietly notices the child's mood, and for non-verbal children ARIA reads the choices aloud and the child nods to pick. No mouse or keyboard required.
+A Windows desktop "operating app" that opens straight into Wanees's animated face. The child talks; Wanees listens, understands, replies, and opens any of 25+ tools by voice. The camera quietly notices the child's mood, and for non-verbal children Wanees reads the choices aloud and the child nods to pick. No mouse or keyboard required.
 
 ---
 
@@ -9,7 +9,7 @@ A Windows desktop "operating app" that opens straight into ARIA's animated face.
 
 | Layer | Files |
 |---|---|
-| Entry / window | `main.py` — `ARIAMainWindow`, navigation, kiosk mode |
+| Entry / window | `main.py` — `WaneesMainWindow`, navigation, kiosk mode |
 | **OS engines** | `core/conversation.py`, `core/auto_listening_engine.py`, `core/intent_router.py`, `core/screen_voice.py`, `core/face_input.py`, `core/scan_mode.py`, `core/emotion_monitor.py`, `core/provider_control.py`, `core/log.py` |
 | Home shell | `ui/shell.py` — voice-first, hands-free home |
 | 25+ tool screens | `ui/dashboard.py`, `ui/talk_screen.py`, `ui/calm_zone.py`, `ui/communication_board.py`, `ui/games.py`, etc. |
@@ -18,21 +18,21 @@ A Windows desktop "operating app" that opens straight into ARIA's animated face.
 | AI / providers | `ai/multi_provider.py`, `ai/prompt_builder.py`, `ai/safety_filter.py`, `ai/response_parser.py` |
 | Speech | `speech/stt_engine.py` (faster-whisper + Google), `speech/tts_engine.py` (ElevenLabs + edge-tts + pyttsx3) |
 | Vision | `vision/face_detector.py`, `vision/emotion_predictor.py`, `vision/emotion_smoothing.py`, `vision/face_id.py` |
-| DB | `database/db_manager.py` — SQLite (`aria.db`) |
+| DB | `database/db_manager.py` — SQLite (`wanees.db`) |
 | Config | `config/app_config.json` |
-| Diagnostics | `aria_os.log` (rolling), `crash.log` (uncaught Python exceptions) |
+| Diagnostics | `wanees_os.log` (rolling), `crash.log` (uncaught Python exceptions) |
 
-The `aria_os/` folder is the older single-screen prototype; it's superseded by everything in `core/` and `ui/shell.py`. It can be removed; nothing in the live app imports from it.
+The `wanees_os/` folder is the older single-screen prototype; it's superseded by everything in `core/` and `ui/shell.py`. It can be removed; nothing in the live app imports from it.
 
 ## Run
 
 ```bat
-run_aria.bat                       :: launches with the bundled Python 3.11
+run_wanees.bat                       :: launches with the bundled Python 3.11
 :: or
 py -3.11 main.py
 ```
 
-First run walks the parent through profile setup. After that, ARIA boots straight into the home shell.
+First run walks the parent through profile setup. After that, Wanees boots straight into the home shell.
 
 ### Kiosk vs. development mode
 
@@ -54,22 +54,22 @@ Set `"kiosk_mode": false` for a normal resizable dev window.
 
 When `"face_input_enabled": true`, the home shell runs a lightweight camera thread:
 
-- **Presence** — face seen for 0.8 s ⇒ ARIA wakes (resume listening). Face gone for 4 s ⇒ ARIA idles.
+- **Presence** — face seen for 0.8 s ⇒ Wanees wakes (resume listening). Face gone for 4 s ⇒ Wanees idles.
 - **Head gestures** — nod / shake routed to whatever screen is open (used by the scan menu and the comfort offer card).
 
-When a child profile's `communication_level == "non_verbal"`, the shell auto-starts a **scan menu** after the greeting: ARIA reads each home tile aloud, the child nods at the one they want. The picture/communication board is surfaced first because for a non-verbal child it *is* their voice.
+When a child profile's `communication_level == "non_verbal"`, the shell auto-starts a **scan menu** after the greeting: Wanees reads each home tile aloud, the child nods at the one they want. The picture/communication board is surfaced first because for a non-verbal child it *is* their voice.
 
 `"ambient_emotion_enabled"` is off by default (TF inference in a background thread proved fragile). The on-demand Emotion Room screen still works for the live emotion demo.
 
 ## Provider Control Center
 
-The **⚙ Setup** button on the home shell, or saying "ARIA, open the control center", opens a screen with an on/off switch *and* an editable API-key field for every provider — Groq, Cerebras, Gemini, OpenRouter, Anthropic, OpenAI, ElevenLabs — plus toggles for the TTS engines (ElevenLabs / Edge-TTS / Windows SAPI) and STT engines (Whisper / Google Speech). Changes take effect on the very next request, no restart.
+The **⚙ Setup** button on the home shell, or saying "Wanees, open the control center", opens a screen with an on/off switch *and* an editable API-key field for every provider — Groq, Cerebras, Gemini, OpenRouter, Anthropic, OpenAI, ElevenLabs — plus toggles for the TTS engines (ElevenLabs / Edge-TTS / Windows SAPI) and STT engines (Whisper / Google Speech). Changes take effect on the very next request, no restart.
 
 State persists in `config/app_config.json` -> `"providers_enabled"`.
 
 ## ElevenLabs (free tier)
 
-The default voice ID is **`EXAVITQu4vr4xnSDxMaL` (Sarah)** — one of the few ElevenLabs default voices a free plan may use via the API. Other free-tier-allowed voices: Laura, Alice, Matilda, Lily, Jessica. Library voices and most premium voices return HTTP 402 on free plans — ARIA falls back to edge-tts automatically when that happens.
+The default voice ID is **`EXAVITQu4vr4xnSDxMaL` (Sarah)** — one of the few ElevenLabs default voices a free plan may use via the API. Other free-tier-allowed voices: Laura, Alice, Matilda, Lily, Jessica. Library voices and most premium voices return HTTP 402 on free plans — Wanees falls back to edge-tts automatically when that happens.
 
 Audio samples for each voice are in `voice_samples/`.
 
@@ -77,16 +77,16 @@ Audio samples for each voice are in `voice_samples/`.
 
 The grad-review demo this app was built for:
 
-1. Launch — ARIA boots into the home shell, greets the active child by name.
-2. The child says **"I'm hungry"** — ARIA replies kindly and remembers.
-3. Later the child asks **"What should I do?"** — ARIA recalls the hunger and suggests asking a parent or checking the snack routine.
+1. Launch — Wanees boots into the home shell, greets the active child by name.
+2. The child says **"I'm hungry"** — Wanees replies kindly and remembers.
+3. Later the child asks **"What should I do?"** — Wanees recalls the hunger and suggests asking a parent or checking the snack routine.
 4. The camera notices sustained sadness — a gentle Calm Zone card appears; the child nods or taps.
-5. The Calm Zone runs a breathing exercise. The parent dashboard shows the emotion log, the chat history and ARIA's memory.
+5. The Calm Zone runs a breathing exercise. The parent dashboard shows the emotion log, the chat history and Wanees's memory.
 
-Every step is logged to `aria_os.log` with timestamps, so the demo is self-narrating.
+Every step is logged to `wanees_os.log` with timestamps, so the demo is self-narrating.
 
 ## See also
 
 - **`TESTING.md`** — full testing checklist matching the master spec.
 - **`crash.log`** — Python tracebacks from past runs (rotated by appending).
-- **`aria_os.log`** — `[ARIA-OS]` diagnostic stream from every session.
+- **`wanees_os.log`** — `[WANEES-OS]` diagnostic stream from every session.

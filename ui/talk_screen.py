@@ -1,5 +1,5 @@
 """
-ARIA Talk Screen
+Wanees Talk Screen
 Full AI conversation interface with animated face, STT, TTS, and emotion-aware responses.
 """
 
@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QThread, QObject
 from PySide6.QtGui import QPainter, QColor, QLinearGradient, QFont, QPainterPath, QPen
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground, ToastNotification
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground, ToastNotification
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
 import database.db_manager as db
 
@@ -23,7 +23,7 @@ import database.db_manager as db
 #  Chat Bubble
 # ══════════════════════════════════════════════════════════════
 class ChatBubble(QWidget):
-    def __init__(self, text, sender="aria", emotion="calm", parent=None):
+    def __init__(self, text, sender="wanees", emotion="calm", parent=None):
         super().__init__(parent)
         self._sender = sender
         self._color = QColor(get_emotion_color(emotion))
@@ -40,7 +40,7 @@ class ChatBubble(QWidget):
         msg.setWordWrap(True)
         msg.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
 
-        if sender == "aria":
+        if sender == "wanees":
             msg.setStyleSheet(f"font-size: 14px; color: {COLORS['text']}; line-height: 1.5;")
             bubble.setStyleSheet(f"""
                 QFrame {{
@@ -50,7 +50,7 @@ class ChatBubble(QWidget):
                     border-top-left-radius: 4px;
                 }}
             """)
-            time_lbl = QLabel(f"ARIA · {datetime.now().strftime('%H:%M')}")
+            time_lbl = QLabel(f"Wanees · {datetime.now().strftime('%H:%M')}")
             time_lbl.setStyleSheet(f"font-size: 10px; color: {COLORS['text_light']};")
             bubble_layout.addWidget(msg)
             bubble_layout.addWidget(time_lbl)
@@ -133,10 +133,10 @@ class AIWorker(QObject):
             for c in reversed(recent):  # oldest first
                 if c.get("user_message"):
                     history.append({"role": "user", "content": c["user_message"]})
-                if c.get("aria_reply"):
-                    history.append({"role": "assistant", "content": c["aria_reply"]})
-            from ai.gemini_client import get_aria_response
-            result = get_aria_response(self._message, self._child_id, self._emotion,
+                if c.get("wanees_reply"):
+                    history.append({"role": "assistant", "content": c["wanees_reply"]})
+            from ai.gemini_client import get_wanees_response
+            result = get_wanees_response(self._message, self._child_id, self._emotion,
                                        chat_history=history)
             self.response_ready.emit(result)
         except Exception as e:
@@ -197,7 +197,7 @@ class TalkScreen(QWidget):
         main.setContentsMargins(0, 0, 0, 0)
         main.setSpacing(0)
 
-        # ── Left: ARIA face panel
+        # ── Left: Wanees face panel
         left = self._build_face_panel()
         main.addWidget(left)
 
@@ -231,12 +231,12 @@ class TalkScreen(QWidget):
 
         layout.addSpacing(16)
 
-        # ARIA face
-        self._face = ARIAFaceWidget(size=180)
+        # Wanees face
+        self._face = WaneesFaceWidget(size=180)
         layout.addWidget(self._face, alignment=Qt.AlignHCenter)
 
-        # ARIA name
-        name_lbl = QLabel("ARIA")
+        # Wanees name
+        name_lbl = QLabel("Wanees")
         name_lbl.setAlignment(Qt.AlignCenter)
         name_lbl.setStyleSheet(f"""
             font-size: 22px; font-weight: 900; color: {COLORS['teal']};
@@ -361,7 +361,7 @@ class TalkScreen(QWidget):
         title.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {COLORS['text']};")
         child_name = self._child_data.get("name", "")
         if child_name:
-            title.setText(f"Talking with ARIA · {child_name}")
+            title.setText(f"Talking with Wanees · {child_name}")
         title_row.addWidget(title)
         title_row.addStretch()
 
@@ -450,15 +450,15 @@ class TalkScreen(QWidget):
         name = self._child_data.get("name", "friend")
         lang = self._child_data.get("language", "en")
         greetings = {
-            "en": f"Hi {name}! I'm ARIA. I'm really happy to see you today! 😊 What would you like to talk about?",
-            "ar": f"أهلاً {name}! أنا أريا. سعيدة جداً بلقاءك النهاردة! 😊 عايز تتكلم في إيه؟",
-            "de": f"Hallo {name}! Ich bin ARIA. Ich freue mich sehr, dich heute zu sehen! 😊 Worüber möchtest du reden?",
+            "en": f"Hi {name}! I'm Wanees. I'm really happy to see you today! 😊 What would you like to talk about?",
+            "ar": f"أهلاً {name}! أنا ونيس. سعيدة جداً بلقاءك النهاردة! 😊 عايز تتكلم في إيه؟",
+            "de": f"Hallo {name}! Ich bin Wanees. Ich freue mich sehr, dich heute zu sehen! 😊 Worüber möchtest du reden?",
         }
         msg = greetings.get(lang, greetings["en"])
-        self._add_bubble(msg, sender="aria", emotion="happy")
+        self._add_bubble(msg, sender="wanees", emotion="happy")
         self._face.set_expression("happy")
 
-    def _add_bubble(self, text, sender="aria", emotion="calm"):
+    def _add_bubble(self, text, sender="wanees", emotion="calm"):
         bubble = ChatBubble(text, sender, emotion, self._chat_container)
         # Insert before the stretch
         count = self._chat_inner.count()
@@ -525,7 +525,7 @@ class TalkScreen(QWidget):
             parent_alert = data.get("parent_alert", False)
             memory = data.get("memory_update", "")
 
-            self._add_bubble(reply, sender="aria", emotion=face_expr)
+            self._add_bubble(reply, sender="wanees", emotion=face_expr)
             self._face.set_expression(face_expr)
             self._state_lbl.setText("Ready to chat")
 
@@ -574,7 +574,7 @@ class TalkScreen(QWidget):
             "ar": "أنا موجودة معاك. نقدر نعمل نشاط هادي.",
             "de": "Ich bin bei dir. Wir können eine ruhige Aktivität machen.",
         }
-        self._add_bubble(offline_msgs.get(lang, offline_msgs["en"]), sender="aria")
+        self._add_bubble(offline_msgs.get(lang, offline_msgs["en"]), sender="wanees")
         self._face.set_expression("calm")
         self._offline_lbl.setText("⚠️ Offline mode — using basic responses")
         self._state_lbl.setText("Offline mode")
@@ -713,7 +713,7 @@ class TalkScreen(QWidget):
             QTimer.singleShot(300, self._start_listening)
 
     def _on_tts_finished_voice_mode(self):
-        """Called when ARIA finishes speaking — auto-listen if in voice mode."""
+        """Called when Wanees finishes speaking — auto-listen if in voice mode."""
         if self._voice_mode and self._voice_conversation_active:
             # Schedule on Qt main thread via signal
             QTimer.singleShot(800, self._auto_listen)

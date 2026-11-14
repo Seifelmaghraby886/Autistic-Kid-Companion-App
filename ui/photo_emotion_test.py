@@ -1,4 +1,4 @@
-"""ARIA Photo Emotion Test — Import image and classify emotion."""
+"""Wanees Photo Emotion Test — Import image and classify emotion."""
 
 import numpy as np
 import cv2
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap, QImage
 
-from ui.components import GlassCard, ARIAFaceWidget, EmotionBar, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, EmotionBar, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
 import database.db_manager as db
 
@@ -88,8 +88,8 @@ class PhotoEmotionTestScreen(QWidget):
         fc = QVBoxLayout(face_card)
         fc.setContentsMargins(20, 20, 20, 20)
         fc.setAlignment(Qt.AlignCenter)
-        self._aria_face = ARIAFaceWidget(size=140)
-        fc.addWidget(self._aria_face, alignment=Qt.AlignCenter)
+        self._wanees_face = WaneesFaceWidget(size=140)
+        fc.addWidget(self._wanees_face, alignment=Qt.AlignCenter)
         self._result_lbl = QLabel("No result yet")
         self._result_lbl.setAlignment(Qt.AlignCenter)
         self._result_lbl.setStyleSheet(f"font-size: 18px; font-weight: 700; color: {COLORS['teal']};")
@@ -115,15 +115,15 @@ class PhotoEmotionTestScreen(QWidget):
             self._bars[em] = bar
         right.addWidget(bars_card)
 
-        # ARIA says
+        # Wanees says
         say_card = GlassCard(self, radius=20)
         sl = QVBoxLayout(say_card)
         sl.setContentsMargins(16, 14, 16, 14)
-        sl.addWidget(QLabel("ARIA SAYS"))
-        self._aria_says = QLabel("Import a photo to see ARIA's response!")
-        self._aria_says.setWordWrap(True)
-        self._aria_says.setStyleSheet(f"font-size: 13px; color: {COLORS['text']}; line-height: 1.6; padding: 4px 0;")
-        sl.addWidget(self._aria_says)
+        sl.addWidget(QLabel("Wanees SAYS"))
+        self._wanees_says = QLabel("Import a photo to see Wanees's response!")
+        self._wanees_says.setWordWrap(True)
+        self._wanees_says.setStyleSheet(f"font-size: 13px; color: {COLORS['text']}; line-height: 1.6; padding: 4px 0;")
+        sl.addWidget(self._wanees_says)
         right.addWidget(say_card)
         right.addStretch()
         main.addLayout(right)
@@ -161,7 +161,7 @@ class PhotoEmotionTestScreen(QWidget):
 
             if face is None:
                 self._result_lbl.setText("No face detected")
-                self._aria_says.setText("No clear face found. Try another image. 😊")
+                self._wanees_says.setText("No clear face found. Try another image. 😊")
                 return
 
             x, y, fw, fh = face
@@ -184,7 +184,7 @@ class PhotoEmotionTestScreen(QWidget):
             self._result_lbl.setText(labels.get(emotion, emotion.title()))
             self._result_lbl.setStyleSheet(f"font-size: 18px; font-weight: 700; color: {color};")
             self._conf_lbl.setText(f"Confidence: {conf*100:.1f}%")
-            self._aria_face.set_expression(emotion)
+            self._wanees_face.set_expression(emotion)
 
             bar_map = {"happy": "happy", "joy": "happy", "neutral": "calm",
                        "calm": "calm", "sadness": "sad", "fear": "scared",
@@ -200,13 +200,13 @@ class PhotoEmotionTestScreen(QWidget):
                 "ar": f"شايف إن الوش ده بيبان {labels.get(emotion, emotion)}! كل الإحساسات طبيعية. 💙",
                 "de": f"Ich sehe, dieses Gesicht sieht {labels.get(emotion, emotion)} aus! Alle Gefühle sind okay. 💙",
             }
-            self._aria_says.setText(msgs.get(lang, msgs["en"]))
+            self._wanees_says.setText(msgs.get(lang, msgs["en"]))
 
             db.log_emotion(self._child_id, emotion, conf, source="photo_import")
 
         except Exception as e:
             self._result_lbl.setText("Analysis error")
-            self._aria_says.setText(f"Something went wrong: {e}")
+            self._wanees_says.setText(f"Something went wrong: {e}")
 
     def resizeEvent(self, event):
         if hasattr(self, '_bg'):

@@ -1,10 +1,10 @@
 """
-ARIA Ambient Emotion Monitor
+Wanees Ambient Emotion Monitor
 ============================
-While the child is on the ARIA OS home shell, this quietly watches the camera
+While the child is on the Wanees OS home shell, this quietly watches the camera
 in a background thread — detecting their face, estimating emotion, and
 smoothing it over a few seconds. It never shows a camera feed; it just lets
-ARIA's home gently *notice* how the child feels.
+Wanees's home gently *notice* how the child feels.
 
 Outputs (Qt signals, delivered to the main thread):
     emotion_detected(emotion, confidence)  — a new, settled mood
@@ -31,7 +31,7 @@ from core.log import log as _log
 
 
 class EmotionMonitor(QObject):
-    """Background camera emotion watcher for the ARIA OS shell."""
+    """Background camera emotion watcher for the Wanees OS shell."""
 
     emotion_detected  = Signal(str, float)
     distress_detected = Signal(str)

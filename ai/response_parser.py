@@ -1,4 +1,4 @@
-"""ARIA Response Parser — robust JSON extraction with truncation repair."""
+"""Wanees Response Parser — robust JSON extraction with truncation repair."""
 
 import json
 import re
@@ -67,8 +67,8 @@ def _try_repair_json(s: str) -> str:
     return s + ("}" * max(0, missing))
 
 
-def parse_aria_response(raw: str) -> dict:
-    """Extract and validate ARIA JSON from any text. Repairs truncation."""
+def parse_wanees_response(raw: str) -> dict:
+    """Extract and validate Wanees JSON from any text. Repairs truncation."""
     if not raw or not raw.strip():
         return FALLBACK.copy()
 

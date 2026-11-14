@@ -40,7 +40,7 @@ print("config updated: reduce_motion, kiosk_mode, auto_start_child = true")
 EOF
 
 echo "== 4/5 Launcher + autostart on boot =="
-chmod +x run_aria.sh
+chmod +x run_wanees.sh
 mkdir -p "$HOME/.config/autostart"
 sed "s|__APP_DIR__|$APP_DIR|g" deploy/wanees.desktop > "$HOME/.config/autostart/wanees.desktop"
 
@@ -51,4 +51,4 @@ echo "-- microphones:"; arecord -l 2>/dev/null || echo "   none found"
 
 echo
 echo "Done. Reboot and Wanees opens by itself:   sudo reboot"
-echo "Run it now manually with:                  ./run_aria.sh"
+echo "Run it now manually with:                  ./run_wanees.sh"

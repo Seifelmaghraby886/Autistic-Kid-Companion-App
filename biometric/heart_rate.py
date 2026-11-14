@@ -1,5 +1,5 @@
 """
-ARIA Heart-Rate / HRV module
+Wanees Heart-Rate / HRV module
 - Apple Watch CSV import (Health export → numeric.csv)
 - Mock generator for demo
 - Simple HRV (SDNN, RMSSD) computation

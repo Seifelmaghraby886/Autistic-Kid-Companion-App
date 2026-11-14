@@ -1,5 +1,5 @@
 """
-ARIA Dataset Preparation
+Wanees Dataset Preparation
 Extracts, validates, merges, and splits 3 emotion datasets.
 """
 
@@ -34,7 +34,7 @@ SPLIT_RATIOS = {"train": 0.70, "validation": 0.15, "test": 0.15}
 
 
 def log(msg):
-    print(f"[ARIA Dataset] {msg}")
+    print(f"[Wanees Dataset] {msg}")
 
 
 def extract_zip(zip_path: Path, extract_to: Path):

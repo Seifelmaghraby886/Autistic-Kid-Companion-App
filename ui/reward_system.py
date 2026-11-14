@@ -1,5 +1,5 @@
 """
-ARIA Token Reward System
+Wanees Token Reward System
 Visual progress with collectible stars and animated rewards.
 """
 
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QPointF
 from PySide6.QtGui import QPainter, QColor, QFont, QPainterPath, QPen, QLinearGradient, QRadialGradient
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
 

@@ -5,12 +5,12 @@ Raspberry Pi inside the robot).
 
 ## What the app is
 
-Wanees (code name ARIA) is a voice-first companion for autistic children,
+Wanees (code name Wanees) is a voice-first companion for autistic children,
 built in Python 3.11 + PySide6. On the robot it boots straight into the
-voice home screen (`ui/shell.py`): ARIA greets the child by name and
+voice home screen (`ui/shell.py`): Wanees greets the child by name and
 listens. Children are assumed to be pre-readers, so everything is reachable
 by voice, by big emoji tiles, or (for non-verbal children) by a scan menu
-where ARIA reads options aloud and the child nods.
+where Wanees reads options aloud and the child nods.
 
 Key modules:
 
@@ -23,7 +23,7 @@ Key modules:
 | AI providers (fallback chain) | `ai/multi_provider.py`, `ai/prompt_builder.py`, `ai/safety_filter.py` |
 | Speech | `speech/stt_engine.py` (Whisper / Google), `speech/tts_engine.py` (ElevenLabs / edge-tts / pyttsx3) |
 | API keys | `core/secrets.py` — keys live in `.env`, never in `config/app_config.json` |
-| Data | `database/db_manager.py` → `database/aria.db` (SQLite, not in git) |
+| Data | `database/db_manager.py` → `database/wanees.db` (SQLite, not in git) |
 
 ## API keys
 
@@ -53,9 +53,9 @@ USB microphone, speaker.
    fonts, audio libs, espeak-ng), creates `.venv`, installs requirements,
    turns on reduce-motion / kiosk / auto-start, registers autostart on boot.
 2. Create `.env` (see above).
-3. Optional: copy `database/aria.db` from the PC to keep existing child
+3. Optional: copy `database/wanees.db` from the PC to keep existing child
    profiles. Without it, first launch runs the parent setup screens.
-4. `./run_aria.sh` to test, then `sudo reboot` — the app opens by itself.
+4. `./run_wanees.sh` to test, then `sudo reboot` — the app opens by itself.
 
 Pi-specific behaviour already in the code:
 - `vision/camera.py` uses V4L2 on Linux (DirectShow only on Windows).
@@ -86,4 +86,4 @@ python scripts/qa_boot_test.py           # full boot, crash.log must not grow
 ```
 
 All four pass on Windows as of these notes. Uncaught exceptions land in
-`crash.log`; the voice loop logs to `aria_os.log`.
+`crash.log`; the voice loop logs to `wanees_os.log`.

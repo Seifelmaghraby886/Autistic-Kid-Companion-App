@@ -1,5 +1,5 @@
 """
-ARIA Mood Journal
+Wanees Mood Journal
 Daily mood tracking with calendar heatmap visualization.
 """
 
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QPointF
 from PySide6.QtGui import QPainter, QColor, QFont, QPainterPath, QPen, QLinearGradient
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
 import database.db_manager as db
 
@@ -215,13 +215,13 @@ class MoodJournalScreen(QWidget):
         cl.addWidget(self._section("HOW DO YOU FEEL TODAY?"))
 
         face_row = QHBoxLayout()
-        self._face = ARIAFaceWidget(size=100)
+        self._face = WaneesFaceWidget(size=100)
         face_row.addWidget(self._face)
         face_row.addStretch()
-        self._aria_msg = QLabel("Tap a feeling 💙")
-        self._aria_msg.setWordWrap(True)
-        self._aria_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
-        face_row.addWidget(self._aria_msg, 1)
+        self._wanees_msg = QLabel("Tap a feeling 💙")
+        self._wanees_msg.setWordWrap(True)
+        self._wanees_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
+        face_row.addWidget(self._wanees_msg, 1)
         cl.addLayout(face_row)
 
         # Feeling buttons
@@ -300,7 +300,7 @@ class MoodJournalScreen(QWidget):
             btn.setChecked(btn._key == key)
         self._selected_feeling = key
 
-        # ARIA reaction
+        # Wanees reaction
         emotion_map = {
             "great": "happy", "good": "happy", "okay": "calm",
             "sad": "sad", "worried": "fear", "upset": "anger",
@@ -334,11 +334,11 @@ class MoodJournalScreen(QWidget):
                 "upset":  "Es ist okay, verärgert zu sein. Ich bin bei dir. 💙",
             },
         }
-        self._aria_msg.setText(msgs.get(lang, msgs["en"]).get(key, "I hear you 💙"))
+        self._wanees_msg.setText(msgs.get(lang, msgs["en"]).get(key, "I hear you 💙"))
 
     def _save_entry(self):
         if not self._selected_feeling:
-            self._aria_msg.setText("Please tap a feeling first! 💙")
+            self._wanees_msg.setText("Please tap a feeling first! 💙")
             return
 
         emotion_map = {
@@ -365,7 +365,7 @@ class MoodJournalScreen(QWidget):
         except Exception:
             pass
 
-        self._aria_msg.setText("✅ Saved! Thank you for sharing. 💙")
+        self._wanees_msg.setText("✅ Saved! Thank you for sharing. 💙")
         self._note.clear()
         self._heatmap.refresh()
 
@@ -393,7 +393,7 @@ class MoodJournalScreen(QWidget):
             elif ratio > 0.4:
                 insights.append(f"😊 Mixed but balanced moods ({int(ratio*100)}% positive)")
             else:
-                insights.append(f"💙 Lots of tough feelings lately. ARIA is here.")
+                insights.append(f"💙 Lots of tough feelings lately. Wanees is here.")
         insights.append(f"Most common feeling: {most_common.title()}")
         insights.append(f"Total entries tracked: {len(logs)}")
         return insights

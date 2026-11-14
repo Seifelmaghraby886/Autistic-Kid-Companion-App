@@ -1,6 +1,6 @@
 """QA: boot the full app offscreen for ~8 seconds and verify a clean run.
 
-Creates ARIAMainWindow (splash -> welcome/shell), pumps the event loop,
+Creates WaneesMainWindow (splash -> welcome/shell), pumps the event loop,
 then quits. Fails if any exception reaches the crash handler during the
 window (crash.log must not grow).
 
@@ -27,7 +27,7 @@ app = QApplication.instance() or QApplication([])
 
 import main  # noqa: E402
 
-win = main.ARIAMainWindow()
+win = main.WaneesMainWindow()
 
 # Give the splash + first navigation time to settle, then quit.
 QTimer.singleShot(8000, app.quit)

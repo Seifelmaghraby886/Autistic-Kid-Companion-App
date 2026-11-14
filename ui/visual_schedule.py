@@ -1,5 +1,5 @@
 """
-ARIA Visual Schedule
+Wanees Visual Schedule
 Daily routine cards with child-friendly design and completion tracking.
 """
 
@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QPainter, QColor, QPainterPath, QFont, QLinearGradient
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
 
@@ -61,6 +61,22 @@ SCHEDULES = {
 }
 
 
+def seed_default_schedule(child_id, lang="en"):
+    """Copy the standard daily routine into this child's own schedule so a
+    parent can then reorder, remove and add steps (Robot & privacy → Schedule)."""
+    for icon, title, note, color in SCHEDULES.get(lang, SCHEDULES["en"]):
+        db.add_schedule_item(child_id, title, icon, note, color)
+
+
+_NOW = {"en": "NOW", "ar": "دلوقتي", "de": "JETZT"}
+_NEXT_UP = {"en": "Next: {x}", "ar": "اللي بعده: {x}", "de": "Als Nächstes: {x}"}
+_DONE_ONE = {"en": "Well done! {x} is finished.", "ar": "برافو! خلصنا {x}.",
+             "de": "Super! {x} ist fertig."}
+_ALL_DONE = {"en": "You finished everything today! Amazing work!",
+             "ar": "خلصت كل حاجة النهارده! شغل هايل!",
+             "de": "Du hast heute alles geschafft! Fantastisch!"}
+
+
 class ScheduleCard(QWidget):
     completed = Signal(int, bool)
 
@@ -98,7 +114,7 @@ class ScheduleCard(QWidget):
 
         # Check button
         self._check_btn = QPushButton()
-        self._check_btn.setFixedSize(40, 40)
+        self._check_btn.setFixedSize(56, 56)
         self._check_btn.setCheckable(True)
         self._check_btn.setChecked(done)
         self._check_btn.clicked.connect(self._on_check)
@@ -123,7 +139,7 @@ class ScheduleCard(QWidget):
                 QPushButton {{
                     background: {self._color};
                     color: white; border: none;
-                    border-radius: 20px; font-size: 16px; font-weight: 700;
+                    border-radius: 28px; font-size: 22px; font-weight: 700;
                 }}
             """)
         else:
@@ -132,7 +148,7 @@ class ScheduleCard(QWidget):
                 QPushButton {{
                     background: rgba(56,184,176,0.08);
                     border: 2px solid rgba(56,184,176,0.3);
-                    border-radius: 20px;
+                    border-radius: 28px;
                 }}
                 QPushButton:hover {{
                     background: rgba(56,184,176,0.18);
@@ -140,7 +156,24 @@ class ScheduleCard(QWidget):
                 }}
             """)
 
+    def is_done(self) -> bool:
+        return self._done
+
+    def set_current(self, current: bool):
+        """Mark this step as the one to do now (a clear, calm highlight)."""
+        self._current = bool(current)
+        self._update_done_style()
+
     def _update_done_style(self):
+        if getattr(self, "_current", False) and not self._done:
+            self.setStyleSheet(f"""
+                background: #FFFFFF;
+                border: 3px solid {self._color};
+                border-radius: 16px;
+            """)
+            self._title_lbl.setStyleSheet(
+                f"font-size: 17px; font-weight: 800; color: {COLORS['text']};")
+            return
         if self._done:
             self.setStyleSheet(f"""
                 background: {self._color}15;
@@ -169,8 +202,15 @@ class VisualScheduleScreen(QWidget):
         self._child_id = child_id
         self._child_data = db.get_child(child_id) or {}
         self._completed = set()
+        # The routine lives in the database, per child. The first time the
+        # screen opens it is filled with the standard routine; after that it
+        # is whatever the parent set up.
+        if not db.get_schedule(child_id):
+            seed_default_schedule(child_id, self._child_data.get("language", "en"))
+        self._items = db.get_schedule(child_id)
         self.setStyleSheet(MAIN_STYLE)
         self._build_ui()
+        self._refresh_progress(announce=False)
 
     def _build_ui(self):
         self._bg = ParticleBackground(self)
@@ -206,7 +246,7 @@ class VisualScheduleScreen(QWidget):
         body = QHBoxLayout()
         body.setSpacing(20)
 
-        # ── Left: ARIA + progress
+        # ── Left: Wanees + progress
         left = QVBoxLayout()
         left.setSpacing(14)
 
@@ -215,14 +255,14 @@ class VisualScheduleScreen(QWidget):
         fc.setContentsMargins(20, 20, 20, 20)
         fc.setAlignment(Qt.AlignCenter)
 
-        self._aria_face = ARIAFaceWidget(size=130)
-        fc.addWidget(self._aria_face, alignment=Qt.AlignCenter)
+        self._wanees_face = WaneesFaceWidget(size=130)
+        fc.addWidget(self._wanees_face, alignment=Qt.AlignCenter)
 
-        self._aria_msg = QLabel("Let's check your day! 📅")
-        self._aria_msg.setAlignment(Qt.AlignCenter)
-        self._aria_msg.setWordWrap(True)
-        self._aria_msg.setStyleSheet(f"font-size: 14px; font-weight: 600; color: {COLORS['teal_deep']}; padding: 8px;")
-        fc.addWidget(self._aria_msg)
+        self._wanees_msg = QLabel("Let's check your day! 📅")
+        self._wanees_msg.setAlignment(Qt.AlignCenter)
+        self._wanees_msg.setWordWrap(True)
+        self._wanees_msg.setStyleSheet(f"font-size: 14px; font-weight: 600; color: {COLORS['teal_deep']}; padding: 8px;")
+        fc.addWidget(self._wanees_msg)
         left.addWidget(face_card)
 
         # Progress card
@@ -234,13 +274,13 @@ class VisualScheduleScreen(QWidget):
         prog_title.setStyleSheet(f"font-size: 10px; font-weight: 700; color: {COLORS['teal_deep']}; letter-spacing: 2px;")
         pl.addWidget(prog_title)
 
-        self._prog_lbl = QLabel("0 / 12 completed")
+        self._prog_lbl = QLabel("")
         self._prog_lbl.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {COLORS['teal']};")
         pl.addWidget(self._prog_lbl)
 
         from PySide6.QtWidgets import QProgressBar
         self._prog_bar = QProgressBar()
-        self._prog_bar.setRange(0, 12)
+        self._prog_bar.setRange(0, max(1, len(self._items)))
         self._prog_bar.setValue(0)
         self._prog_bar.setTextVisible(False)
         self._prog_bar.setFixedHeight(10)
@@ -262,13 +302,15 @@ class VisualScheduleScreen(QWidget):
         schedule_layout.setContentsMargins(0, 0, 8, 0)
         schedule_layout.setSpacing(8)
 
-        schedule_data = SCHEDULES.get(lang, SCHEDULES["en"])
         self._cards = []
-        for i, (icon, title_text, sub, color) in enumerate(schedule_data):
-            card = ScheduleCard(i, icon, title_text, sub, color, parent=self)
+        for i, it in enumerate(self._items):
+            card = ScheduleCard(i, it["emoji"], it["label"], it["note"],
+                                it["color"] or "#38B8B0", done=it["done"], parent=self)
             card.completed.connect(self._on_completed)
             schedule_layout.addWidget(card)
             self._cards.append(card)
+            if it["done"]:
+                self._completed.add(i)
 
         schedule_layout.addStretch()
         scroll.setWidget(schedule_w)
@@ -280,21 +322,54 @@ class VisualScheduleScreen(QWidget):
             self._completed.add(index)
         else:
             self._completed.discard(index)
+        try:                                   # persists for today
+            db.set_schedule_done(self._items[index]["item_id"], done)
+            db.log_interaction(self._child_id, "schedule",
+                               f"{self._items[index]['label']}: {'done' if done else 'undone'}")
+        except Exception:
+            pass
+        self._refresh_progress(announce=done, just_done=index if done else None)
 
-        count = len(self._completed)
-        total = len(self._cards)
-        self._prog_lbl.setText(f"{count} / {total} completed")
+    def _refresh_progress(self, announce=True, just_done=None):
+        """Update the counter, highlight the step to do now, speak the result."""
+        lang = self._child_data.get("language", "en")
+        count, total = len(self._completed), len(self._cards)
+        self._prog_lbl.setText(f"{count} / {total}")
         self._prog_bar.setValue(count)
 
-        lang = self._child_data.get("language", "en")
-        if count == total:
-            msgs = {"en": "🎉 You finished everything! Amazing work!", "ar": "🎉 أنهيت كل حاجة! رائع!", "de": "🎉 Du hast alles geschafft! Fantastisch!"}
-            self._aria_msg.setText(msgs.get(lang, msgs["en"]))
-            self._aria_face.set_expression("happy")
-        elif count > 0:
-            msgs = {"en": f"Great! {count} down, keep going! 💪", "ar": f"رائع! {count} خلصت، كمل! 💪", "de": f"Super! {count} erledigt, weiter so! 💪"}
-            self._aria_msg.setText(msgs.get(lang, msgs["en"]))
-            self._aria_face.set_expression("calm")
+        current = next((i for i, c in enumerate(self._cards) if not c.is_done()), None)
+        for i, c in enumerate(self._cards):
+            c.set_current(i == current)
+
+        if total and count == total:
+            line, face, sfx = _ALL_DONE.get(lang, _ALL_DONE["en"]), "happy", "complete"
+        elif just_done is not None:
+            line = _DONE_ONE.get(lang, _DONE_ONE["en"]).format(x=self._items[just_done]["label"])
+            if current is not None:
+                line += "  " + _NEXT_UP.get(lang, _NEXT_UP["en"]).format(
+                    x=self._items[current]["label"])
+            face, sfx = "happy", "correct"
+        elif current is not None:
+            line = f"{_NOW.get(lang, _NOW['en'])}: {self._items[current]['emoji']} {self._items[current]['label']}"
+            face, sfx = "calm", None
+        else:
+            line, face, sfx = "", "calm", None
+        if line:
+            self._wanees_msg.setText(line)
+        self._wanees_face.set_expression(face)
+        if not announce:
+            return
+        try:
+            from audio.audio_manager import get_audio
+            if sfx:
+                get_audio().play_sfx(sfx)
+            from speech.tts_engine import speak
+            QTimer.singleShot(350, lambda: speak(line, self._child_id))
+            if total and count == total:
+                from core.child_context import get_context
+                get_context().record_activity("schedule", "completed")
+        except Exception:
+            pass
 
     def resizeEvent(self, event):
         if hasattr(self, '_bg'):

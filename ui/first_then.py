@@ -2,7 +2,7 @@
 First-Then Board — a foundational autism visual support (NCAEP EBP:
 Visual Supports + Reinforcement).
 
-The parent or child picks "First <task>" and "Then <reward>". ARIA shows
+The parent or child picks "First <task>" and "Then <reward>". Wanees shows
 the two-panel board, speaks it aloud, and when the task is done the child
 taps DONE — celebration, a star, and the reward panel lights up. Sequence
 data feeds the intelligence bus so the companion can reference it.

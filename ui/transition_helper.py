@@ -1,5 +1,5 @@
 """
-ARIA Transition Helper
+Wanees Transition Helper
 Smooth transitions between activities — autistic kids often struggle with these.
 Visual countdown with verbal warnings: "5 minutes left", "2 minutes left", etc.
 """
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QTimer, QPointF, QRectF
 from PySide6.QtGui import QPainter, QColor, QFont, QPen, QPainterPath, QLinearGradient
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
 
@@ -233,15 +233,15 @@ class TransitionHelperScreen(QWidget):
         self._dots = TransitionDots(5, self)
         ac.addWidget(self._dots)
 
-        # ARIA
+        # Wanees
         face_row = QHBoxLayout()
-        self._face = ARIAFaceWidget(size=80)
+        self._face = WaneesFaceWidget(size=80)
         self._face.set_expression("calm")
-        self._aria_msg = QLabel("Ready for a smooth change.")
-        self._aria_msg.setWordWrap(True)
-        self._aria_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
+        self._wanees_msg = QLabel("Ready for a smooth change.")
+        self._wanees_msg.setWordWrap(True)
+        self._wanees_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
         face_row.addWidget(self._face)
-        face_row.addWidget(self._aria_msg, 1)
+        face_row.addWidget(self._wanees_msg, 1)
         ac.addLayout(face_row)
 
         # Controls
@@ -326,7 +326,7 @@ class TransitionHelperScreen(QWidget):
         self._from_lbl.setText(from_ic)
         self._to_lbl.setText(to_ic)
         self._time_lbl.setText(f"{minutes}:00")
-        self._aria_msg.setText(f"{label}. Press Start when ready.")
+        self._wanees_msg.setText(f"{label}. Press Start when ready.")
         self._face.set_expression("calm")
         self._start_btn.setEnabled(True)
         self._dots.set_progress(0)
@@ -354,7 +354,7 @@ class TransitionHelperScreen(QWidget):
         self._announced.clear()
         self._dots.set_progress(0)
         self._time_lbl.setText("Cancelled")
-        self._aria_msg.setText("That's okay. Try again when ready.")
+        self._wanees_msg.setText("That's okay. Try again when ready.")
         self._face.set_expression("calm")
         self._start_btn.setText("▶  Start Transition")
         self._start_btn.setEnabled(True)
@@ -366,7 +366,7 @@ class TransitionHelperScreen(QWidget):
             self._running = False
             self._announce("done")
             self._face.set_expression("happy")
-            self._aria_msg.setText("🎉 Transition time!")
+            self._wanees_msg.setText("🎉 Transition time!")
             self._dots.set_progress(5)
             return
 
@@ -392,7 +392,7 @@ class TransitionHelperScreen(QWidget):
 
     def _announce(self, key):
         msg = self.WARNINGS.get(self._lang, self.WARNINGS["en"]).get(key, "")
-        self._aria_msg.setText(msg)
+        self._wanees_msg.setText(msg)
         try:
             from speech.tts_engine import speak
             speak(msg, self._child_id)

@@ -1,4 +1,4 @@
-"""ARIA Model Evaluation — confusion matrix, per-class metrics, plots."""
+"""Wanees Model Evaluation — confusion matrix, per-class metrics, plots."""
 
 import json
 import numpy as np
@@ -13,7 +13,7 @@ REPORTS_DIR = ROOT / "ml_training"
 
 def evaluate_and_plot(progress_callback=None, log_callback=None):
     def emit(msg):
-        print(f"[ARIA Eval] {msg}")
+        print(f"[Wanees Eval] {msg}")
         if log_callback:
             log_callback(msg)
 
@@ -95,7 +95,7 @@ def evaluate_and_plot(progress_callback=None, log_callback=None):
             ax.set(
                 xticks=np.arange(len(labels)), yticks=np.arange(len(labels)),
                 xticklabels=labels, yticklabels=labels,
-                title="ARIA Emotion Model — Confusion Matrix",
+                title="Wanees Emotion Model — Confusion Matrix",
                 ylabel="True Emotion", xlabel="Predicted Emotion"
             )
             plt.setp(ax.get_xticklabels(), rotation=45, ha="right")

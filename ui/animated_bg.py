@@ -1,5 +1,5 @@
 """
-ARIA Animated Mesh Background
+Wanees Animated Mesh Background
 Stunning futuristic flowing gradient mesh for backgrounds.
 """
 

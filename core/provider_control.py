@@ -1,5 +1,5 @@
 """
-ARIA Provider Control
+Wanees Provider Control
 =====================
 Central on/off control for every AI, TTS and STT provider. The Provider
 Control Center screen flips these switches; the engines read them so a
@@ -26,7 +26,7 @@ DEFAULT_PROVIDERS = {
     "ai_anthropic":   True,
     "ai_openai":      True,
     "ai_ollama":      False,
-    # ARIA's voice (TTS)
+    # Wanees's voice (TTS)
     "tts_elevenlabs": True,
     "tts_edge":       True,
     "tts_pyttsx3":    True,

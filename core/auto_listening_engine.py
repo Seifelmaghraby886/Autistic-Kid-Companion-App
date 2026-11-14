@@ -1,12 +1,12 @@
 """
-ARIA Auto-Listening Engine
+Wanees Auto-Listening Engine
 ==========================
-A small Qt state machine that gives ARIA a continuous, hands-free microphone.
+A small Qt state machine that gives Wanees a continuous, hands-free microphone.
 It owns the lifecycle of one `STTWorker` per listening cycle and exposes the
-result through signals. The ConversationEngine drives it: after ARIA finishes
+result through signals. The ConversationEngine drives it: after Wanees finishes
 speaking it calls `listen()` again, so the child never has to press a button.
 
-Every step prints an `[ARIA-OS]` diagnostic line so a parent/developer can see
+Every step prints an `[WANEES-OS]` diagnostic line so a parent/developer can see
 exactly what the microphone is doing in the console.
 
 States:  IDLE -> GREETING -> LISTENING -> HEARD -> THINKING -> SPEAKING

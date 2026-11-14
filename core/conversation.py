@@ -1,7 +1,7 @@
 """
-ARIA Conversation Engine
+Wanees Conversation Engine
 ========================
-The voice-first brain of ARIA OS. It owns the always-listening loop and the
+The voice-first brain of Wanees OS. It owns the always-listening loop and the
 
     STT  ->  intent router  ->  AI companion  ->  TTS  ->  listen again
 
@@ -9,11 +9,11 @@ pipeline, plus multi-turn cumulative memory. The shell (and later every tool
 screen) simply subscribes to its signals — nothing in the UI talks to STT,
 the AI providers, or TTS directly.
 
-`listen_now()` is the tap-to-talk backup: the child can always tap ARIA's
+`listen_now()` is the tap-to-talk backup: the child can always tap Wanees's
 button to make her listen immediately, even if hands-free detection is fussy
 on a particular microphone.
 
-One instance lives for the whole session, owned by ARIAMainWindow, so the
+One instance lives for the whole session, owned by WaneesMainWindow, so the
 conversation and its memory survive screen changes.
 """
 
@@ -31,9 +31,9 @@ from core.log import log as _log
 
 # Spoken greeting per language ({name} is filled with the child's first name).
 _GREETINGS = {
-    "en": "Hi {name}! I'm ARIA. I'm right here with you. What would you like to do?",
-    "ar": "أهلاً {name}! أنا أريا. أنا معاك هنا. تحب نعمل ايه النهارده؟",
-    "de": "Hallo {name}! Ich bin ARIA. Ich bin hier bei dir. Was möchtest du tun?",
+    "en": "Hi {name}! I'm Wanees. I'm right here with you. What would you like to do?",
+    "ar": "أهلاً {name}! أنا ونيس. أنا معاك هنا. تحب نعمل ايه النهارده؟",
+    "de": "Hallo {name}! Ich bin Wanees. Ich bin hier bei dir. Was möchtest du tun?",
 }
 _OFFLINE = {
     "en": "I'm here with you. Let's do something calm together.",
@@ -63,7 +63,7 @@ class ConversationEngine(QObject):
     # ── public signals (UI subscribes) ───────────────────────────────
     state_changed      = Signal(str)     # ListenState value
     user_said          = Signal(str)     # final transcript ("you said: ...")
-    aria_replied       = Signal(object)  # full AI response dict
+    wanees_replied       = Signal(object)  # full AI response dict
     partial_volume     = Signal(float)   # live mic level 0..1
     navigate_requested = Signal(str)     # destination key for main._navigate
     comfort_triggered  = Signal()        # open the Calm Zone
@@ -95,11 +95,41 @@ class ConversationEngine(QObject):
         self._manual_pending = False  # a tap-to-talk request is in flight
         self._tool_screen = None      # tool-voice mode: the open tool screen
         self._tool_voice = None       # its ScreenVoiceController
-        self._speaking = False        # ARIA is currently producing speech
+        self._speaking = False        # Wanees is currently producing speech
         self._speak_token = 0         # guards the TTS watchdog
+
+        self._then = None             # one-shot callback after the current speech
+        self._essential = False       # current speech must pass quiet mode
+        self._prefs = db.get_robot_prefs(child_id)
 
         self._ai_ready.connect(self._on_ai_ready)
         self._tts_ready.connect(self._on_tts_ready)
+        self._auto.state_changed.connect(self._sync_robot_state)
+
+    # ── parent preferences + central robot state ─────────────────────
+    def reload_prefs(self):
+        """Re-read the parent's privacy / interaction switches (live)."""
+        self._prefs = db.get_robot_prefs(self.child_id)
+        if not self._prefs.get("microphone_enabled", True):
+            self._auto.disable()
+
+    def mic_allowed(self) -> bool:
+        return bool(self._prefs.get("microphone_enabled", True))
+
+    def hands_free(self) -> bool:
+        return self.mic_allowed() and bool(self._prefs.get("hands_free_listening", True))
+
+    def _sync_robot_state(self, listen_state):
+        """Mirror the voice loop into the one robot-wide state machine."""
+        try:
+            from core.robot_state import RobotState, get_state_machine
+            phase = {"LISTENING": RobotState.LISTENING,
+                     "HEARD": RobotState.THINKING, "THINKING": RobotState.THINKING,
+                     "GREETING": RobotState.SPEAKING,
+                     "SPEAKING": RobotState.SPEAKING}.get(listen_state)
+            get_state_machine().set_voice(phase, "voice loop")
+        except Exception:
+            pass
 
     # ── lifecycle ────────────────────────────────────────────────────
     def is_started(self) -> bool:
@@ -109,7 +139,7 @@ class ConversationEngine(QObject):
         """Called once when the shell first mounts: greet, then auto-listen."""
         if self._started:
             return
-        _log("ConversationEngine.start() — ARIA will greet, then listen")
+        _log("ConversationEngine.start() — Wanees will greet, then listen")
         self._started = True
         self._active = True
         self._auto.enable()
@@ -148,7 +178,7 @@ class ConversationEngine(QObject):
         _log("voice resumed (back on the shell)")
         self._active = True
         self._auto.enable()
-        if not self._auto.is_busy():
+        if not self._auto.is_busy() and self.hands_free():
             QTimer.singleShot(300, self._listen)
 
     def notify_presence(self, present: bool):
@@ -157,7 +187,7 @@ class ConversationEngine(QObject):
             _log("presence: a child is here")
             self.resume_listening()
         else:
-            _log("presence: the child left — ARIA idles")
+            _log("presence: the child left — Wanees idles")
             self.pause_listening()
 
     def attach_tool(self, screen):
@@ -170,8 +200,9 @@ class ConversationEngine(QObject):
         self._active = True
         self._auto.enable()
         _log(f"tool voice attached: {type(screen).__name__}")
-        if self._auto.state not in (ListenState.LISTENING, ListenState.THINKING,
-                                    ListenState.SPEAKING, ListenState.GREETING):
+        if (self.hands_free()
+                and self._auto.state not in (ListenState.LISTENING, ListenState.THINKING,
+                                             ListenState.SPEAKING, ListenState.GREETING)):
             QTimer.singleShot(350, self._listen)
 
     def detach_tool(self):
@@ -182,22 +213,22 @@ class ConversationEngine(QObject):
         self._tool_voice = None
 
     def set_emotion(self, emotion: str):
-        """Feed an ambient emotion (camera) so ARIA's tone can adapt."""
+        """Feed an ambient emotion (camera) so Wanees's tone can adapt."""
         if emotion and emotion != self._emotion:
             self._emotion = emotion
             self.emotion_updated.emit(emotion)
 
     def announce_comfort(self):
-        """Speak a gentle, camera-triggered comfort offer — only if ARIA is free."""
+        """Speak a gentle, camera-triggered comfort offer — only if Wanees is free."""
         if not self._started or not self._active:
             return
         if self._auto.state in (ListenState.THINKING, ListenState.SPEAKING,
                                  ListenState.GREETING, ListenState.OPENING):
-            return   # don't talk over ARIA — the visual offer card still shows
+            return   # don't talk over Wanees — the visual offer card still shows
         line = _COMFORT_OFFER.get(self._lang, _COMFORT_OFFER["en"])
-        _log("camera distress -> ARIA gently offers a calm moment")
+        _log("camera distress -> Wanees gently offers a calm moment")
         self._last_reply = line
-        self.aria_replied.emit({
+        self.wanees_replied.emit({
             "reply": line, "face_expression": "comfort", "tts_style": "soft",
             "suggested_activity": "breathing", "comfort_mode": False,
             "parent_alert": False, "reason": "camera_comfort_offer",
@@ -211,14 +242,20 @@ class ConversationEngine(QObject):
         if not self._started:
             self.start()
             return
-        if not self._active:
-            _log("tap-to-talk ignored — voice is paused")
+        if not self.mic_allowed():
+            _log("tap-to-talk ignored — a parent switched the microphone off")
+            self.listening_error.emit("microphone_off")
             return
+        if not self._active:
+            self._active = True          # an explicit tap always wakes the mic
+            self._auto.enable()
         if self._auto.state == ListenState.THINKING:
-            _log("tap-to-talk ignored — ARIA is still thinking")
+            _log("tap-to-talk ignored — Wanees is still thinking")
             return
         self._pending_comfort = False
         self._manual_pending = True
+        self._listen_errors = 0
+        self._then = None
         self._stop_speech()
         QTimer.singleShot(200, self._do_manual_listen)
 
@@ -235,7 +272,7 @@ class ConversationEngine(QObject):
         except Exception:
             recent = []
         for row in reversed(recent or []):
-            u, a = row.get("user_message"), row.get("aria_reply")
+            u, a = row.get("user_message"), row.get("wanees_reply")
             if u:
                 self._history.append({"role": "user", "content": u})
             if a:
@@ -249,7 +286,7 @@ class ConversationEngine(QObject):
         _log(f"greeting ({self._lang})")
         self._auto.set_state(ListenState.GREETING)
         self._last_reply = text
-        self.aria_replied.emit({
+        self.wanees_replied.emit({
             "reply": text, "face_expression": "happy", "tts_style": "soft",
             "suggested_activity": "none", "comfort_mode": False,
             "parent_alert": False, "reason": "greeting",
@@ -258,8 +295,72 @@ class ConversationEngine(QObject):
 
     # ── listening loop ───────────────────────────────────────────────
     def _listen(self):
-        if self._active:
-            self._auto.listen()
+        if not self._active or not self.mic_allowed():
+            return
+        try:
+            from core.robot_state import get_state_machine
+            if not get_state_machine().can_listen():
+                return               # never open the mic while Wanees speaks
+        except Exception:
+            pass
+        self._auto.listen()
+
+    def _auto_listen(self):
+        """Hands-free re-arm — only when the parent allows open listening and
+        the robot is not in quiet mode (a child asked to be left alone)."""
+        if not self.hands_free():
+            self._auto.set_state(ListenState.IDLE)
+            return
+        try:
+            from core.robot_state import get_state_machine
+            if get_state_machine().is_quiet():
+                self._auto.set_state(ListenState.IDLE)
+                return
+        except Exception:
+            pass
+        self._listen()
+
+    # ── scripted speech (AAC replies, game prompts, offers) ──────────
+    def say(self, text, expression="calm", style="soft", essential=False,
+            then=None, reason="scripted"):
+        """Speak a ready-made line through the same face/voice pipeline as AI
+        replies. `then` runs once when the line has finished (e.g. open the
+        game the child asked for); without it the normal loop continues."""
+        if not text:
+            if then:
+                then()
+            return
+        self._started = True
+        self._pending_comfort = False
+        self._manual_pending = False
+        try:
+            self._auto._stop_stt()          # the mic must not hear Wanees
+        except Exception:
+            pass
+        self._stop_speech()
+        self._speaking = False
+        self._last_reply = text
+        self._then = then
+        self.wanees_replied.emit({
+            "reply": text, "face_expression": expression, "tts_style": style,
+            "suggested_activity": "none", "comfort_mode": False,
+            "parent_alert": False, "reason": reason,
+        })
+        QTimer.singleShot(120, lambda: self._speak(text, style, essential))
+
+    def note_exchange(self, said, reply):
+        """Add a non-voice exchange (an AAC card) to the conversation memory so
+        the AI knows about it and never asks the same thing again."""
+        if said:
+            self._history.append({"role": "user", "content": said})
+        if reply:
+            self._history.append({"role": "assistant", "content": reply})
+        self._history = self._history[-12:]
+        if self._prefs.get("remember_conversations", True) and (said or reply):
+            try:
+                db.log_chat(self.child_id, f"[card] {said}", reply)
+            except Exception:
+                pass
 
     def _on_heard(self, text):
         if not self._active:
@@ -268,8 +369,9 @@ class ConversationEngine(QObject):
             # silence — quietly try again (anti-spin guard: only re-arm if a
             # cycle isn't already running)
             if self._auto.state != ListenState.LISTENING:
-                QTimer.singleShot(400, self._listen)
+                QTimer.singleShot(400, self._auto_listen)
             return
+        self._listen_errors = 0
         self.user_said.emit(text)
 
         # Tool-voice mode: a tool screen is open — route commands to it.
@@ -281,7 +383,7 @@ class ConversationEngine(QObject):
                 _log(f"tool voice error: {e}")
             _log(f"tool voice heard {text!r} -> {result or 'no match'}")
             if self._tool_voice is not None and self._active:
-                QTimer.singleShot(320, self._listen)
+                QTimer.singleShot(320, self._auto_listen)
             return
 
         self._auto.set_state(ListenState.HEARD)
@@ -293,19 +395,26 @@ class ConversationEngine(QObject):
         elif kind == "command":
             if payload == "stop":
                 self._stop_speech()
-                self._listen()
+                self._auto_listen()
             elif payload == "repeat" and self._last_reply:
                 self._speak(self._last_reply, "soft")
             else:
-                self._listen()
+                self._auto_listen()
         else:
             self._think(text)
 
     def _on_listen_error(self, msg):
         _log(f"listen error: {msg}")
         self.listening_error.emit(str(msg))
-        if self._active and self._started:
-            QTimer.singleShot(1500, self._listen)   # recover and keep going
+        # Recover with a growing pause; after three failures in a row stop
+        # retrying (a missing microphone must not spin forever) — the tap
+        # button and the picture cards keep working.
+        self._listen_errors = getattr(self, "_listen_errors", 0) + 1
+        if self._active and self._started and self._listen_errors <= 3:
+            QTimer.singleShot(1500 * self._listen_errors, self._auto_listen)
+        else:
+            _log("microphone keeps failing — hands-free listening paused")
+            self._auto.set_state(ListenState.IDLE)
 
     # ── AI thinking (off the UI thread) ──────────────────────────────
     def _think(self, text):
@@ -317,8 +426,8 @@ class ConversationEngine(QObject):
         def worker():
             resp = None
             try:
-                from ai.multi_provider import get_aria_response
-                resp = get_aria_response(text, self.child_id, emotion,
+                from ai.multi_provider import get_wanees_response
+                resp = get_wanees_response(text, self.child_id, emotion,
                                          "shell", "none", chat_history=history)
             except Exception as e:                  # pragma: no cover
                 _log(f"AI error: {e}")
@@ -330,7 +439,7 @@ class ConversationEngine(QObject):
 
     def _on_ai_ready(self, resp, user_text):
         if not self._active and not self._pending_comfort:
-            # The child navigated away while ARIA was thinking — drop it.
+            # The child navigated away while Wanees was thinking — drop it.
             return
         reply = resp.get("reply", "")
         _log(f"AI replied: {reply[:70]!r}")
@@ -341,14 +450,16 @@ class ConversationEngine(QObject):
         self._history = self._history[-12:]
         self._last_reply = reply
 
-        try:
-            db.log_chat(self.child_id, user_text, reply,
-                        detected_emotion=resp.get("face_expression", "neutral"),
-                        suggested_activity=resp.get("suggested_activity", "none"),
-                        comfort_mode=bool(resp.get("comfort_mode")))
-        except Exception:
-            pass
-        mu = resp.get("memory_update")
+        remember = self._prefs.get("remember_conversations", True)
+        if remember:
+            try:
+                db.log_chat(self.child_id, user_text, reply,
+                            detected_emotion=resp.get("face_expression", "neutral"),
+                            suggested_activity=resp.get("suggested_activity", "none"),
+                            comfort_mode=bool(resp.get("comfort_mode")))
+            except Exception:
+                pass
+        mu = resp.get("memory_update") if remember else None
         if mu:
             try:
                 db.update_ai_memory(self.child_id, last_topic=str(mu)[:200])
@@ -361,12 +472,12 @@ class ConversationEngine(QObject):
             except Exception:
                 pass
 
-        self.aria_replied.emit(resp)
+        self.wanees_replied.emit(resp)
         self._pending_comfort = bool(resp.get("comfort_mode"))
         self._speak(reply, resp.get("tts_style", "soft"))
 
     # ── TTS (off the UI thread) ──────────────────────────────────────
-    def _speak(self, text, style="soft"):
+    def _speak(self, text, style="soft", essential=False):
         if not text:
             self._after_speech()
             return
@@ -380,7 +491,8 @@ class ConversationEngine(QObject):
         def worker():
             try:
                 from speech import tts_engine
-                tts_engine.speak(text, child_id=cid, style=style, blocking=True)
+                tts_engine.speak(text, child_id=cid, style=style, blocking=True,
+                                 essential=essential)
             except Exception as e:                  # pragma: no cover
                 _log(f"TTS error: {e}")
             self._tts_ready.emit()
@@ -405,7 +517,7 @@ class ConversationEngine(QObject):
         self._after_speech()
 
     def _tts_watchdog(self, token):
-        """If TTS hangs, resume the loop anyway so ARIA never goes deaf."""
+        """If TTS hangs, resume the loop anyway so Wanees never goes deaf."""
         if token == self._speak_token and self._speaking:
             _log("TTS watchdog — voice took too long, resuming listening")
             self._speaking = False
@@ -417,10 +529,20 @@ class ConversationEngine(QObject):
             self._auto.set_state(ListenState.COMFORT)
             self.comfort_triggered.emit()   # Calm Zone opens; window pauses us
             return
+        then, self._then = self._then, None
+        if then is not None:
+            self._auto.set_state(ListenState.IDLE)
+            try:
+                then()
+            except Exception as e:
+                _log(f"after-speech action failed: {e}")
+            return
         if self._manual_pending:
             return                          # tap-to-talk will start the next listen
         if self._active and self._started:
-            self._listen()
+            self._auto_listen()
+        else:
+            self._auto.set_state(ListenState.IDLE)
 
     # ── external text input (on-screen keyboard / dev box) ──────────
     def process_text(self, text):

@@ -1,6 +1,5 @@
 """
-ARIA — Adaptive Robotic Interaction Assistant
-A 24/7 AI Companion Platform for Autistic Children
+Wanees (ونيس) — the operating system of an AI companion robot for autistic children
 Main Application Entry Point
 """
 
@@ -69,7 +68,19 @@ def get_active_child_id():
 
 
 def _kiosk_enabled() -> bool:
-    """Kiosk mode = frameless fullscreen + on-screen keyboard (no mouse/keyboard)."""
+    """Kiosk mode = frameless fullscreen + on-screen keyboard (no mouse/keyboard).
+
+    Always on in robot mode (Raspberry Pi); on a development machine it
+    follows "kiosk_mode" in app_config.json. WANEES_WINDOWED=1 forces a window.
+    """
+    if os.environ.get("WANEES_WINDOWED") == "1":
+        return False
+    try:
+        from core import platform_info
+        if platform_info.is_robot():
+            return True
+    except Exception:
+        pass
     try:
         import json
         cfg = json.loads((ROOT / "config" / "app_config.json")
@@ -130,7 +141,7 @@ class WelcomeBackScreen(QWidget):
         self._build_ui()
 
     def _build_ui(self):
-        from ui.components import ParticleBackground, GlassCard, ARIAFaceWidget
+        from ui.components import ParticleBackground, GlassCard, WaneesFaceWidget
 
         self._bg = ParticleBackground(self)
         self._bg.lower()
@@ -140,19 +151,19 @@ class WelcomeBackScreen(QWidget):
         layout.setSpacing(12)
         layout.setAlignment(Qt.AlignTop)
 
-        aria_lbl = QLabel("ARIA")
-        aria_lbl.setAlignment(Qt.AlignCenter)
-        aria_lbl.setStyleSheet(f"""
+        wanees_lbl = QLabel("Wanees")
+        wanees_lbl.setAlignment(Qt.AlignCenter)
+        wanees_lbl.setStyleSheet(f"""
             font-size: 48px; font-weight: 900;
             color: {COLORS['teal']}; letter-spacing: 16px;
         """)
-        sub_lbl = QLabel("Adaptive Robotic Interaction Assistant")
+        sub_lbl = QLabel("ونيس  ·  your companion robot")
         sub_lbl.setAlignment(Qt.AlignCenter)
         sub_lbl.setStyleSheet(f"font-size: 14px; color: {COLORS['text_light']}; letter-spacing: 2px;")
-        layout.addWidget(aria_lbl)
+        layout.addWidget(wanees_lbl)
         layout.addWidget(sub_lbl)
 
-        face = ARIAFaceWidget(size=140)
+        face = WaneesFaceWidget(size=140)
         face.set_expression("happy")
         layout.addWidget(face, alignment=Qt.AlignCenter)
 
@@ -165,7 +176,7 @@ class WelcomeBackScreen(QWidget):
 
         children = db.get_children_for_parent(self._parent_id)
         if children:
-            children_lbl = QLabel("WHO IS USING ARIA TODAY?")
+            children_lbl = QLabel("WHO IS USING Wanees TODAY?")
             children_lbl.setAlignment(Qt.AlignCenter)
             children_lbl.setStyleSheet(f"font-size: 11px; font-weight: 700; color: {COLORS['teal_deep']}; letter-spacing: 2px; padding-top: 12px;")
             layout.addWidget(children_lbl)
@@ -270,7 +281,7 @@ class WelcomeBackScreen(QWidget):
         layout.addStretch()
 
         # Small version footer — gives examiners a build stamp at a glance.
-        footer = QLabel(f"ARIA OS  ·  v{APP_VERSION}")
+        footer = QLabel(f"Wanees OS  ·  v{APP_VERSION}")
         footer.setAlignment(Qt.AlignCenter)
         footer.setStyleSheet(
             f"font-size: 10px; color: {COLORS['text_light']};"
@@ -291,20 +302,20 @@ class WelcomeBackScreen(QWidget):
 # ══════════════════════════════════════════════════════════════
 #  Main Window
 # ══════════════════════════════════════════════════════════════
-class ARIAMainWindow(QMainWindow):
+class WaneesMainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("ARIA — AI Companion for Autistic Children")
+        self.setWindowTitle("Wanees — AI Companion for Autistic Children")
         self.setMinimumSize(1200, 750)
         self.resize(1400, 900)
         self.setStyleSheet(MAIN_STYLE)
 
-        # Kiosk mode: frameless — ARIA OS owns the whole screen like an OS.
+        # Kiosk mode: frameless — Wanees OS owns the whole screen like an OS.
         self._kiosk = _kiosk_enabled()
         if self._kiosk:
             self.setWindowFlag(Qt.FramelessWindowHint, True)
 
-        icon_path = ROOT / "assets" / "icons" / "aria_icon.png"
+        icon_path = ROOT / "assets" / "icons" / "wanees_icon.png"
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
 
@@ -331,9 +342,20 @@ class ARIAMainWindow(QMainWindow):
         except Exception:
             pass
 
+        # Robot-wide services: one state machine, one audio manager, one body.
+        from core.robot_state import get_state_machine
+        from audio.audio_manager import get_audio
+        from hardware import get_hardware
+        self._states = get_state_machine()
+        self._audio = get_audio()
+        self._audio.load_prefs(self._child_id)
+        self._hardware = get_hardware()     # simulated unless on the robot
+        self._interaction = None            # AAC / interaction controller
+        self._quick_aac = None              # always-available card overlay
+
         self._current_emotion = "calm"
         self._current_screen = None
-        self._conversation = None     # ARIA OS voice engine — persists across screens
+        self._conversation = None     # Wanees OS voice engine — persists across screens
         self._emotion_monitor = None  # ambient camera emotion watcher
         self._face_input = None       # camera presence / look-to-listen / gestures
         self._shell = None
@@ -363,9 +385,9 @@ class ARIAMainWindow(QMainWindow):
                 parent_id = get_active_parent_id()
                 if parent_id:
                     self._parent_id = parent_id
-                    # Robot mode: the device boots straight into ARIA.
+                    # Robot mode: the device boots straight into Wanees.
                     # A pre-reading child can't work a profile picker — go
-                    # directly to the voice shell; ARIA greets and listens.
+                    # directly to the voice shell; Wanees greets and listens.
                     if self._child_id and _auto_start_enabled():
                         self._on_child_selected(self._child_id)
                     else:
@@ -379,16 +401,32 @@ class ARIAMainWindow(QMainWindow):
             self._present()
 
     def _safe_navigate(self, factory_fn):
-        """Wrap navigation in try/except to prevent crashes."""
+        """Open a screen; if it fails, recover instead of crashing or blocking.
+
+        A screen that cannot open is a recoverable failure. The robot never
+        shows a blocking system dialog (a child cannot dismiss it and it
+        freezes kiosk mode): the error is logged for the parent and Wanees
+        stays on, or returns to, his face.
+        """
         try:
             screen = factory_fn()
             self._switch_to(screen)
         except Exception as e:
             traceback.print_exc()
-            QMessageBox.warning(
-                self, "Navigation Error",
-                f"Couldn't open that screen.\n\n{type(e).__name__}: {e}"
-            )
+            try:
+                excepthook(type(e), e, e.__traceback__)
+                from core.log import log
+                log(f"navigation failed — {type(e).__name__}: {e}")
+            except Exception:
+                pass
+            if (not getattr(self, "_recovering", False)
+                    and type(self._current_screen).__name__ != "WaneesShell"
+                    and self._child_id):
+                self._recovering = True
+                try:
+                    self._show_shell()
+                finally:
+                    self._recovering = False
 
     def _show_parent_setup(self):
         def make():
@@ -450,8 +488,10 @@ class ARIAMainWindow(QMainWindow):
                     except Exception:
                         pass
                     setattr(self, attr, None)
+            self._interaction = None
 
         self._child_id = child_id
+        self._audio.load_prefs(child_id)    # this child's volume / sound switches
         if ctx is not None:
             ctx.set_child(child_id)
         self._show_shell()
@@ -471,7 +511,7 @@ class ARIAMainWindow(QMainWindow):
         self._show_welcome_back()
 
     def _ensure_conversation(self):
-        """Create the persistent ARIA OS voice engine once a child is active."""
+        """Create the persistent Wanees OS voice engine once a child is active."""
         if self._conversation is None and self._child_id:
             try:
                 from core.conversation import ConversationEngine
@@ -481,12 +521,29 @@ class ARIAMainWindow(QMainWindow):
             except Exception:
                 traceback.print_exc()
                 self._conversation = None
+        if self._interaction is None and self._child_id:
+            try:
+                from core.interaction import InteractionController
+                self._interaction = InteractionController(
+                    self._child_id, self._conversation, parent=self)
+            except Exception:
+                traceback.print_exc()
         return self._conversation
+
+    def _robot_prefs(self) -> dict:
+        try:
+            return db.get_robot_prefs(self._child_id)
+        except Exception:
+            return {}
 
     def _ensure_emotion_monitor(self):
         """Create the ambient camera emotion monitor (parent can disable it)."""
         if _face_input_enabled():
             return None   # face input owns the shell camera instead
+        prefs = self._robot_prefs()
+        if not (prefs.get("camera_enabled", True)
+                and prefs.get("emotion_observation", False)):
+            return None   # a parent has not switched emotion observation on
         if self._emotion_monitor is None and self._child_id:
             try:
                 import json
@@ -502,7 +559,7 @@ class ARIAMainWindow(QMainWindow):
                 self._emotion_monitor.emotion_detected.connect(self._on_ambient_emotion)
                 self._emotion_monitor.distress_detected.connect(self._on_camera_distress)
                 self._emotion_monitor.monitor_error.connect(
-                    lambda m: print(f"[ARIA-OS] camera monitor: {m}", flush=True))
+                    lambda m: print(f"[WANEES-OS] camera monitor: {m}", flush=True))
             except Exception:
                 traceback.print_exc()
                 self._emotion_monitor = None
@@ -510,7 +567,8 @@ class ARIAMainWindow(QMainWindow):
 
     def _ensure_face_input(self):
         """Create the camera face-input engine — presence / look / gestures."""
-        if self._face_input is None and self._child_id and _face_input_enabled():
+        if (self._face_input is None and self._child_id and _face_input_enabled()
+                and self._robot_prefs().get("camera_enabled", True)):
             try:
                 from core.face_input import FaceInputEngine
                 self._face_input = FaceInputEngine(self._child_id)
@@ -547,10 +605,10 @@ class ARIAMainWindow(QMainWindow):
                 pass
 
     def _on_face_error(self, msg):
-        print(f"[ARIA-OS] face input: {msg}", flush=True)
+        print(f"[WANEES-OS] face input: {msg}", flush=True)
 
     def _show_shell(self):
-        """ARIA OS home — voice-first, hands-free. The default screen."""
+        """Wanees OS home — voice-first, hands-free. The default screen."""
         engine = self._ensure_conversation()
         self._ensure_emotion_monitor()
         self._ensure_face_input()
@@ -558,13 +616,13 @@ class ARIAMainWindow(QMainWindow):
         # provides only presence wake/idle and head-nod/shake gestures.
 
         def make():
-            from ui.shell import ARIAShell
-            self._shell = ARIAShell(self._child_id, engine)
+            from ui.shell import WaneesShell
+            self._shell = WaneesShell(self._child_id, engine, self._interaction)
             self._shell.navigate.connect(self._navigate)
             return self._shell
 
         # The shell self-starts the engine once it is on screen and settled,
-        # so ARIA never begins greeting/listening on top of another screen.
+        # so Wanees never begins greeting/listening on top of another screen.
         self._safe_navigate(make)
 
     def _show_dashboard(self):
@@ -609,10 +667,63 @@ class ARIAMainWindow(QMainWindow):
             "dashboard":  self._show_dashboard,
             "providers":  self._show_provider_center,
             "profiles":   self._show_profiles,
+            "parent_hub": self._show_parent_hub,
+            "robot_settings": self._show_robot_settings,
+            "exit":       self.close,
         }
         fn = nav_map.get(destination)
         if fn:
             fn()
+
+    def _parent_pin_ok(self) -> bool:
+        """Ask for the parent PIN. True when verified (or no parent exists yet)."""
+        if not self._parent_id:
+            return True
+        try:
+            from ui.parent_dashboard import PINDialog
+            from PySide6.QtWidgets import QDialog
+            dlg = PINDialog(self._parent_id, self)
+            return dlg.exec() == QDialog.Accepted and dlg.is_verified()
+        except Exception:
+            traceback.print_exc()
+            return False
+
+    def _show_parent_hub(self):
+        """Grown-up area — reached by press-and-hold on the face, PIN-gated."""
+        if type(self._current_screen).__name__ not in ("ParentHubScreen", "RobotSettingsScreen"):
+            if not self._parent_pin_ok():
+                return
+        def make():
+            from ui.parent_hub import ParentHubScreen
+            screen = ParentHubScreen(self._child_id, self._parent_id)
+            screen.navigate.connect(self._navigate)
+            screen.go_back.connect(self._show_shell)
+            return screen
+        self._safe_navigate(make)
+
+    def _show_robot_settings(self):
+        def make():
+            from ui.robot_settings import RobotSettingsScreen
+            screen = RobotSettingsScreen(self._child_id)
+            screen.go_back.connect(self._show_parent_hub)
+            screen.prefs_changed.connect(self._on_prefs_changed)
+            return screen
+        self._safe_navigate(make)
+
+    def _on_prefs_changed(self):
+        """A parent changed sound / privacy switches — apply them right away."""
+        self._audio.load_prefs(self._child_id)
+        if self._conversation is not None:
+            self._conversation.reload_prefs()
+        if not self._robot_prefs().get("camera_enabled", True):
+            for attr in ("_face_input", "_emotion_monitor"):
+                eng = getattr(self, attr, None)
+                if eng is not None:
+                    try:
+                        eng.shutdown()
+                    except Exception:
+                        pass
+                    setattr(self, attr, None)
 
     def _show_talk(self):
         def make():
@@ -647,6 +758,12 @@ class ARIAMainWindow(QMainWindow):
             from ui.games import GamesScreen
             screen = GamesScreen(self._child_id)
             screen.go_back.connect(self._show_shell)
+            if self._conversation is not None:
+                # game speech goes through the engine: the mic is closed while
+                # Wanees talks and the face/state machine follow along
+                eng = self._conversation
+                screen.set_speaker(lambda text, expr="calm":
+                                   eng.say(text, expression=expr, reason="game"))
             return screen
         self._safe_navigate(make)
 
@@ -675,7 +792,7 @@ class ARIAMainWindow(QMainWindow):
     def _show_comms(self):
         def make():
             from ui.communication_board import CommunicationBoardScreen
-            screen = CommunicationBoardScreen(self._child_id)
+            screen = CommunicationBoardScreen(self._child_id, self._interaction)
             screen.go_back.connect(self._show_shell)
             return screen
         self._safe_navigate(make)
@@ -855,10 +972,10 @@ class ARIAMainWindow(QMainWindow):
 
     def _on_camera_distress(self, emotion: str):
         """Camera saw sustained distress — gently offer the Calm Zone, never forced."""
-        print(f"[ARIA-OS] camera distress '{emotion}' — offering a calm moment",
+        print(f"[WANEES-OS] camera distress '{emotion}' — offering a calm moment",
               flush=True)
         scr = self._current_screen
-        if type(scr).__name__ == "ARIAShell":
+        if type(scr).__name__ == "WaneesShell":
             try:
                 scr.show_comfort_offer(emotion)
             except Exception:
@@ -878,10 +995,23 @@ class ARIAMainWindow(QMainWindow):
         """
         old = self._current_screen
         self._current_screen = widget
+        cls = type(widget).__name__
+
+        # Sound belongs to the screen that started it: leaving a screen stops
+        # its music / soundscape so nothing keeps playing over the next one.
+        if old is not None and old is not widget:
+            try:
+                from audio.sound_garden import stop_sound
+                stop_sound()
+            except Exception:
+                pass
 
         self._stack.addWidget(widget)
         self._stack.setCurrentWidget(widget)
-        self._fade_in(widget)
+        if self._robot_prefs().get("animation_level", "normal") == "normal":
+            self._fade_in(widget)
+        self._apply_robot_state(cls)
+        self._update_quick_aac(cls)
 
         # Intelligence bus: remember where the child went.
         try:
@@ -890,14 +1020,14 @@ class ARIAMainWindow(QMainWindow):
         except Exception:
             pass
 
-        # ARIA OS voice — three modes depending on the screen:
+        # Wanees OS voice — three modes depending on the screen:
         #   home shell / tool grid -> full conversation
         #   a tool that owns the mic -> paused (it listens for itself)
         #   every other tool        -> tool-voice (spoken commands click buttons)
         if self._conversation is not None:
             cls = type(widget).__name__
             try:
-                if cls in ("ARIAShell", "DashboardScreen"):
+                if cls in ("WaneesShell", "DashboardScreen"):
                     self._conversation.detach_tool()
                     self._conversation.resume_listening()
                 elif cls in ("TalkScreen",):
@@ -908,22 +1038,22 @@ class ARIAMainWindow(QMainWindow):
             except Exception:
                 pass
 
-        # ARIA OS ambient camera: watch the child's mood only on the home
+        # Wanees OS ambient camera: watch the child's mood only on the home
         # shell; release the camera everywhere else so camera tools can use it.
         if self._emotion_monitor is not None:
             try:
-                if type(widget).__name__ == "ARIAShell":
+                if type(widget).__name__ == "WaneesShell":
                     self._emotion_monitor.start()
                 else:
                     self._emotion_monitor.stop()
             except Exception:
                 pass
 
-        # ARIA OS face input: presence / look-to-listen / head gestures run
+        # Wanees OS face input: presence / look-to-listen / head gestures run
         # only on the home shell; the camera is released for every other screen.
         if self._face_input is not None:
             try:
-                if type(widget).__name__ == "ARIAShell":
+                if type(widget).__name__ == "WaneesShell":
                     self._face_input.start()
                 else:
                     self._face_input.stop()
@@ -933,6 +1063,65 @@ class ARIAMainWindow(QMainWindow):
         # Cleanup old screen
         if old and old is not widget:
             QTimer.singleShot(50, lambda o=old: self._cleanup_widget(o))
+
+    _PARENT_SCREENS = ("ParentHubScreen", "RobotSettingsScreen", "ParentDashboardScreen",
+                       "SettingsScreen", "ProviderCenterScreen", "WelcomeBackScreen",
+                       "ParentProfileSetup", "ChildProfileSetup")
+
+    def _apply_robot_state(self, cls: str):
+        """Map the visible screen to the robot's activity state."""
+        from core.robot_state import RobotState
+        self._states.ready()
+        if cls == "WaneesShell":
+            if not self._states.is_quiet():
+                self._states.set_activity(RobotState.IDLE, "home")
+            return
+        # Opening any activity is the child's own choice — quiet time is over.
+        if self._states.is_quiet() and self._interaction is not None:
+            self._interaction.leave_quiet()
+        target = {"GamesScreen": RobotState.PLAYING,
+                  "CalmZoneScreen": RobotState.COMFORT_MODE}.get(cls, RobotState.INTERACTING)
+        self._states.set_activity(target, cls)
+
+    def _update_quick_aac(self, cls: str):
+        """Keep the child's core cards one tap away on every activity screen."""
+        show = (cls != "WaneesShell" and cls not in self._PARENT_SCREENS
+                and self._child_id is not None and self._interaction is not None)
+        if show and self._quick_aac is None:
+            try:
+                from ui.aac_overlay import QuickAAC
+                self._quick_aac = QuickAAC(self)
+                self._quick_aac.card_chosen.connect(self._on_quick_card)
+            except Exception:
+                traceback.print_exc()
+                return
+        if self._quick_aac is not None:
+            if show:
+                child = db.get_child(self._child_id) or {}
+                self._quick_aac.set_language(child.get("language", "en"))
+                self._quick_aac.collapse()
+                self._quick_aac.show()
+                self._quick_aac.raise_()
+                self._quick_aac.reposition()
+            else:
+                self._quick_aac.hide()
+
+    def _on_quick_card(self, key: str):
+        if self._interaction is None:
+            return
+        if key == "home":
+            self._show_shell()
+            return
+        self._interaction.select(key)
+        if key in ("break", "stop", "help_me"):
+            # a break / stop / help always ends the activity and goes home,
+            # where the full board and Wanees's face are
+            QTimer.singleShot(400, self._show_shell)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self._quick_aac is not None:
+            self._quick_aac.reposition()
 
     def _fade_in(self, widget: QWidget, ms: int = 180):
         """Animate widget opacity 0 -> 1, then drop the effect entirely."""
@@ -977,7 +1166,17 @@ class ARIAMainWindow(QMainWindow):
             super().keyPressEvent(event)
 
     def closeEvent(self, event):
-        # Persist today's session into ARIA's long-term memory first —
+        self._states.shutting_down()
+        try:
+            self._audio.stop_all()
+        except Exception:
+            pass
+        try:
+            from hardware import shutdown_hardware
+            shutdown_hardware()          # motors stop before anything else
+        except Exception:
+            pass
+        # Persist today's session into Wanees's long-term memory first —
         # after this line the child's day survives the restart.
         try:
             from core.child_context import get_context
@@ -1033,13 +1232,22 @@ def main():
         print("Wanees is already running — not starting a second copy.")
         return
 
-    # Pre-initialize pygame mixer ON MAIN THREAD before Qt starts
     try:
-        import pygame
-        pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
-        print("[pygame mixer pre-initialized OK]")
+        from core import platform_info
+        from core.log import log
+        info = platform_info.summary()
+        log(f"Wanees OS starting — mode={info['mode']} on {info['system']} "
+            f"{info['machine']} ({info['pi_model']})")
+    except Exception:
+        pass
+
+    # Initialise the audio mixer ON THE MAIN THREAD before Qt starts
+    try:
+        from audio.audio_manager import get_audio
+        ok = get_audio().ensure_ready()
+        print(f"[audio manager ready: {ok}]")
     except Exception as e:
-        print(f"[pygame mixer pre-init: {e}]")
+        print(f"[audio init: {e}]")
 
     # Preload Whisper in background so first Arabic recording is fast
     try:
@@ -1061,16 +1269,16 @@ def main():
         print(f"[Whisper preload skipped: {e}]")
 
     app = QApplication(sys.argv)
-    app.setApplicationName("ARIA")
-    app.setOrganizationName("ARIA AI")
+    app.setApplicationName("Wanees")
+    app.setOrganizationName("Wanees")
     app.setApplicationVersion("1.0.0")
 
     font = QFont("Segoe UI", 10)
     app.setFont(font)
 
-    window = ARIAMainWindow()
+    window = WaneesMainWindow()
 
-    # Kiosk mode: install the app-wide on-screen keyboard so ARIA OS can be
+    # Kiosk mode: install the app-wide on-screen keyboard so Wanees OS can be
     # operated with no physical keyboard.
     try:
         if _kiosk_enabled():
@@ -1085,7 +1293,7 @@ def main():
     # Stop background engines, then exit hard. Daemon threads — Whisper STT,
     # edge-tts's asyncio loop, the camera monitor — crash the process if they
     # are left running into Python's interpreter shutdown. os._exit skips that
-    # teardown entirely, so closing ARIA OS is always clean.
+    # teardown entirely, so closing Wanees OS is always clean.
     try:
         if window._conversation is not None:
             window._conversation.shutdown()

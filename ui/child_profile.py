@@ -1,5 +1,5 @@
 """
-ARIA Child Profile Setup
+Wanees Child Profile Setup
 Multi-step child profile creation with autism-specific fields.
 """
 
@@ -150,9 +150,9 @@ class ChildProfileSetup(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        aria_lbl = QLabel("ARIA")
-        aria_lbl.setStyleSheet(f"font-size: 26px; font-weight: 900; color: {COLORS['teal']}; letter-spacing: 6px;")
-        hdr.addWidget(aria_lbl)
+        wanees_lbl = QLabel("Wanees")
+        wanees_lbl.setStyleSheet(f"font-size: 26px; font-weight: 900; color: {COLORS['teal']}; letter-spacing: 6px;")
+        hdr.addWidget(wanees_lbl)
         hdr.addStretch()
         lbl = QLabel("Child Profile Setup")
         lbl.setStyleSheet(f"font-size: 14px; color: {COLORS['text_light']};")
@@ -223,7 +223,7 @@ class ChildProfileSetup(QWidget):
 
         title = QLabel("Tell us about the child 🧒")
         title.setStyleSheet(f"font-size: 24px; font-weight: 800; color: {COLORS['text']}; margin-bottom: 6px;")
-        subtitle = QLabel("This helps ARIA personalize every interaction.")
+        subtitle = QLabel("This helps Wanees personalize every interaction.")
         subtitle.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']}; margin-bottom: 12px;")
         fl.addWidget(title)
         fl.addWidget(subtitle)

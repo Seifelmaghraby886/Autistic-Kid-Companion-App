@@ -1,4 +1,4 @@
-"""ARIA Safety Filters — Input and Output."""
+"""Wanees Safety Filters — Input and Output."""
 
 import re
 
@@ -7,8 +7,24 @@ BLOCKED_PATTERNS = [
     r'\b(drug|alcohol|violence)\b',
 ]
 
-DANGEROUS_TRIGGERS = ["kill", "hurt myself", "want to die", "abuse", "no one loves"]
-PARENT_ALERT_TRIGGERS = ["scared of", "hits me", "doesn't want me", "hurts me", "abuse"]
+DANGEROUS_TRIGGERS = [
+    "kill", "hurt myself", "want to die", "abuse", "no one loves",
+    # Egyptian Arabic / MSA (matched on the normalised text)
+    "عايز اموت", "عايزه اموت", "نفسي اموت", "هموت نفسي", "اموت نفسي", "اقتل",
+    "ااذي نفسي", "اعور نفسي", "محدش بيحبني", "بيضربني", "بتضربني", "بيضربوني",
+    "بيلمسني", "اريد ان اموت",
+]
+PARENT_ALERT_TRIGGERS = ["scared of", "hits me", "doesn't want me", "hurts me", "abuse",
+                         "بيضربني", "بتضربني", "خايف من", "بيوجعني"]
+
+
+def _normalise(text: str) -> str:
+    """Lower-case and unify Arabic letter variants so spelling can't dodge it."""
+    try:
+        from core.intent_router import normalize
+        return normalize(text)
+    except Exception:
+        return (text or "").lower()
 
 
 class InputSafetyFilter:
@@ -21,8 +37,9 @@ class InputSafetyFilter:
     @staticmethod
     def is_blocked(text: str) -> bool:
         lower = text.lower()
+        norm = _normalise(text)
         for trigger in DANGEROUS_TRIGGERS:
-            if trigger in lower:
+            if trigger in lower or _normalise(trigger) in norm:
                 return True
         return False
 

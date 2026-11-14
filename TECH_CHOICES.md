@@ -1,10 +1,10 @@
-# ARIA OS — Tech Choices
+# Wanees OS — Tech Choices
 
 A short reference for the graduation defence: every piece of the stack and **why** we picked it.
 
 ---
 
-## What ARIA is
+## What Wanees is
 
 A Windows desktop "operating app" — voice-first, hands-free, camera-aware — for autistic children.
 The whole experience runs in one fullscreen window the child never has to leave.
@@ -13,7 +13,7 @@ The whole experience runs in one fullscreen window the child never has to leave.
 
 ## Language: Python 3.11
 
-We use **Python** because everything ARIA needs lives in Python: the strongest AI / machine-learning ecosystem in the world (TensorFlow, OpenCV, Whisper, Anthropic/OpenAI/Google SDKs), Qt bindings (PySide6) that match C++ Qt feature-for-feature, and rapid iteration on a single codebase that mixes UI, vision, speech and AI.
+We use **Python** because everything Wanees needs lives in Python: the strongest AI / machine-learning ecosystem in the world (TensorFlow, OpenCV, Whisper, Anthropic/OpenAI/Google SDKs), Qt bindings (PySide6) that match C++ Qt feature-for-feature, and rapid iteration on a single codebase that mixes UI, vision, speech and AI.
 
 Specifically **Python 3.11** because all the heavy libraries we depend on (TensorFlow, faster-whisper, PySide6, opencv-contrib) have stable, well-tested wheels for it on Windows.
 
@@ -23,8 +23,8 @@ Specifically **Python 3.11** because all the heavy libraries we depend on (Tenso
 
 We use **PySide6** for every screen in the app. Why:
 
-* **Native desktop performance.** Qt is a real GUI toolkit — animations stay 60 fps even with the particle background, the animated ARIA face, the camera preview and the live mic-volume bar all running.
-* **Custom drawing.** ARIA's holographic face, the breathing circle in the Calm Zone and the glassmorphic cards are all painted with `QPainter` — no images, no web view, perfectly crisp at any size.
+* **Native desktop performance.** Qt is a real GUI toolkit — animations stay 60 fps even with the particle background, the animated Wanees face, the camera preview and the live mic-volume bar all running.
+* **Custom drawing.** Wanees's holographic face, the breathing circle in the Calm Zone and the glassmorphic cards are all painted with `QPainter` — no images, no web view, perfectly crisp at any size.
 * **Touch / kiosk first.** Frameless fullscreen, on-screen keyboard for text fields, big touch tiles — all stock Qt features. The same code runs as a normal windowed dev app or a locked-down kiosk just by flipping `kiosk_mode` in the config.
 * **Signals + threads.** Voice, camera and AI all run in background threads but talk to the UI safely through Qt's signal/slot system. No race conditions, no UI freezes.
 
@@ -34,7 +34,7 @@ A web stack (React / Electron) would have given us a smaller community for acces
 
 ## Storage: SQLite (one file)
 
-Per-child memory, chat logs, emotion logs, sessions, parent PINs and device settings all live in **`database/aria.db`** through Python's stdlib `sqlite3`.
+Per-child memory, chat logs, emotion logs, sessions, parent PINs and device settings all live in **`database/wanees.db`** through Python's stdlib `sqlite3`.
 
 Why:
 
@@ -58,10 +58,10 @@ The `core/` package is the operating-app shell:
 | `intent_router.py` | Turns a spoken line into navigation / command / talk |
 | `screen_voice.py` | Voice-controls every tool screen generically by matching spoken words to visible buttons |
 | `face_input.py` | Camera presence, look-to-listen and head-nod / shake gestures |
-| `scan_mode.py` | Choice scanning for non-verbal children — ARIA reads each option, child nods to pick |
+| `scan_mode.py` | Choice scanning for non-verbal children — Wanees reads each option, child nods to pick |
 | `emotion_monitor.py` | Quietly notices the child's mood from the camera |
 | `provider_control.py` | On/off toggles + API keys for every AI / TTS / STT provider |
-| `log.py` | One shared diagnostic log (`aria_os.log`) every module writes to |
+| `log.py` | One shared diagnostic log (`wanees_os.log`) every module writes to |
 
 This separation means we can swap any provider, any model or any input modality without touching the screens.
 
@@ -69,7 +69,7 @@ This separation means we can swap any provider, any model or any input modality 
 
 ## AI: a multi-provider fallback chain
 
-ARIA's conversation engine never depends on a single AI vendor. Each spoken line is tried against this chain, in order, until one succeeds:
+Wanees's conversation engine never depends on a single AI vendor. Each spoken line is tried against this chain, in order, until one succeeds:
 
 ```
 Groq  →  Cerebras  →  Google Gemini  →  OpenRouter  →
@@ -107,7 +107,7 @@ We try ElevenLabs first when an API key is present, then fall back automatically
   * carries emotional inflection (warm, calm, gentle), which matters enormously for an autistic child;
   * has voice IDs that work on the free tier (Sarah, Laura, Matilda, etc.) so the demo doesn't require a paid plan.
 * **edge-tts (Microsoft Azure Neural voices via Bing)** — free, no key needed, decent quality. The Egyptian voice (`ar-EG-SalmaNeural`) is the best free option for Arabic. We use it whenever ElevenLabs isn't configured or rejects a request (the free tier has voice restrictions).
-* **pyttsx3 (Windows SAPI)** — last-resort offline fallback so ARIA still has a voice even with no internet.
+* **pyttsx3 (Windows SAPI)** — last-resort offline fallback so Wanees still has a voice even with no internet.
 
 All emojis and markdown are stripped *before* the text reaches TTS, so the voice never spells "💙" out as "blue heart".
 
@@ -115,7 +115,7 @@ All emojis and markdown are stripped *before* the text reaches TTS, so the voice
 
 ## Voice in (STT): Whisper + Google Speech
 
-* **`faster-whisper` (medium model for Arabic, base for English)** — runs *offline* on the CPU, uses Egyptian-Arabic vocabulary as an initial prompt, and is dramatically better than online STT at dialect. This is what gives ARIA real Egyptian-Arabic understanding.
+* **`faster-whisper` (medium model for Arabic, base for English)** — runs *offline* on the CPU, uses Egyptian-Arabic vocabulary as an initial prompt, and is dramatically better than online STT at dialect. This is what gives Wanees real Egyptian-Arabic understanding.
 * **`SpeechRecognition` (Google Speech)** — used as a fast first-pass for English / German. Faster than Whisper for clean English speech, free at this volume.
 
 The conversation engine wraps both in an `STTWorker` with **voice-activity detection** so it knows when the child has finished speaking — no "press to talk", no stuck-listening.
@@ -145,7 +145,7 @@ For the future "face login" feature we wrote `vision/face_id.py` to be **depende
 
 Why not Pygame / a game engine:
 
-* **Visual coherence.** The games share the exact same glassmorphic card style, fonts, colours and animations as the rest of ARIA. A child can't tell where the app ends and a game begins. That continuity matters for an autistic child.
+* **Visual coherence.** The games share the exact same glassmorphic card style, fonts, colours and animations as the rest of Wanees. A child can't tell where the app ends and a game begins. That continuity matters for an autistic child.
 * **No context switch.** Same window, same input, same back-out by voice. Pygame would mean a separate window with its own event loop.
 * **The games are *deliberately calm*.** No timers, no flashing, no twitch reflexes — none of the things a game engine optimises for. PySide6 is perfect.
 * **One language, one toolchain.** No SDL, no game-engine learning curve, no extra dependency.
@@ -156,7 +156,7 @@ Why not Pygame / a game engine:
 
 When `kiosk_mode: true` (the default):
 
-* The main window is **frameless and fullscreen** — ARIA owns the whole screen like an OS.
+* The main window is **frameless and fullscreen** — Wanees owns the whole screen like an OS.
 * An **on-screen keyboard** (`ui/virtual_keyboard.py`) pops up for every text field — QWERTY for English/Arabic, big number pad for the parent PIN, all touch.
 * **Esc** still exits. A discreet **✕ Exit** button lives inside the Provider Control Center.
 
@@ -168,30 +168,30 @@ Why a custom virtual keyboard instead of the built-in Windows on-screen one: our
 
 Many autistic children are non-verbal, or speak only with effort. They still have things to say.
 
-* The camera detects **presence** (face seen ≥ 0.8 s → ARIA wakes), **looking** (face centred ≥ 0.5 s → start a listening turn), and **nod / shake** gestures (with a pure, unit-testable `analyze_gesture()` that measures axis-dominant oscillation in the face-box centre).
+* The camera detects **presence** (face seen ≥ 0.8 s → Wanees wakes), **looking** (face centred ≥ 0.5 s → start a listening turn), and **nod / shake** gestures (with a pure, unit-testable `analyze_gesture()` that measures axis-dominant oscillation in the face-box centre).
 * A **`ScanController`** reads choices aloud one at a time, and the child nods on the one they want. Standard switch-access pattern — the camera *is* the switch.
 * For a non-verbal child the home screen surfaces the **Picture / Communication board first**, because for them that board *is* their voice.
 
-This is the part of ARIA the grad demo really pivots on: the same app is voice-first for a verbal child and gesture-first for a non-verbal child, with no setting to flip — it just adapts to the child's profile.
+This is the part of Wanees the grad demo really pivots on: the same app is voice-first for a verbal child and gesture-first for a non-verbal child, with no setting to flip — it just adapts to the child's profile.
 
 ---
 
 ## Diagnostics: one log file
 
-Every module of `core/` and the UI uses `core.log.log()`, which writes to **`aria_os.log`** alongside the existing `crash.log`. The log narrates the entire pipeline:
+Every module of `core/` and the UI uses `core.log.log()`, which writes to **`wanees_os.log`** alongside the existing `crash.log`. The log narrates the entire pipeline:
 
 ```
-[ARIA-OS] ConversationEngine.start() — ARIA will greet, then listen
-[ARIA-OS] greeting (ar)
-[ARIA-OS] speaking (59 chars, style=soft)
-[ARIA-OS] face input: camera on (presence + look + gestures)
-[ARIA-OS] presence: a child is here
-[ARIA-OS] auto-listen: heard -> 'انا جعان'
-[ARIA-OS] routed 'انا جعان' -> (talk, انا جعان)
-[ARIA-OS] thinking… (asking the AI companion)
-[ARIA-OS] AI replied: 'يا قلبي إنت جعان؟ تحب نقول لماما؟ ✨'
-[ARIA-OS] speaking (38 chars, style=soft)
-[ARIA-OS] speech finished
+[WANEES-OS] ConversationEngine.start() — Wanees will greet, then listen
+[WANEES-OS] greeting (ar)
+[WANEES-OS] speaking (59 chars, style=soft)
+[WANEES-OS] face input: camera on (presence + look + gestures)
+[WANEES-OS] presence: a child is here
+[WANEES-OS] auto-listen: heard -> 'انا جعان'
+[WANEES-OS] routed 'انا جعان' -> (talk, انا جعان)
+[WANEES-OS] thinking… (asking the AI companion)
+[WANEES-OS] AI replied: 'يا قلبي إنت جعان؟ تحب نقول لماما؟ ✨'
+[WANEES-OS] speaking (38 chars, style=soft)
+[WANEES-OS] speech finished
 ```
 
 If anything goes wrong, the answer is in there.
@@ -217,4 +217,4 @@ If anything goes wrong, the answer is in there.
 | Audio in | PyAudio | Direct device access, 16 kHz mono for Whisper |
 | Games | Pure PySide6 | Visual continuity, calm/no-twitch, one toolchain |
 | Kiosk | Frameless + virtual keyboard | True OS feel, no mouse/keyboard needed |
-| Logging | one `aria_os.log` | The whole pipeline narrates itself |
+| Logging | one `wanees_os.log` | The whole pipeline narrates itself |

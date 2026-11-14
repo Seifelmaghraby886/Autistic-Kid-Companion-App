@@ -1,5 +1,5 @@
 """
-ARIA VLM Emotion Detector
+Wanees VLM Emotion Detector
 Vision-Language Model analysis: rich descriptions beyond simple emotion labels.
 Uses Groq Llama-3.2-Vision (free) → Gemini Flash (free) fallback.
 """
@@ -19,7 +19,7 @@ Output ONLY this JSON (no markdown, no explanation):
   "secondary_emotion": "tired|focused|excited|content|or empty string",
   "description": "1-2 sentence observation of facial cues",
   "body_language": "1 sentence on posture/gesture if visible, else empty",
-  "suggested_action": "1 sentence — what ARIA could do to help right now"
+  "suggested_action": "1 sentence — what Wanees could do to help right now"
 }
 
 Be specific and clinical. Notice subtle cues like fatigue, tension, or distraction."""
@@ -43,14 +43,23 @@ def analyze_frame(frame, child_context: dict = None) -> dict:
     if not img_bytes:
         return {"error": "Could not encode frame"}
 
+    # Privacy gate: a camera image only leaves the robot if a parent has
+    # explicitly switched cloud image analysis on for the active child.
+    try:
+        import database.db_manager as db
+        active = db.get_setting("active_child_id")
+        if not db.get_robot_prefs(active).get("cloud_vision_enabled", False):
+            return {"error": "Cloud image analysis is off. A parent can turn it "
+                             "on in Robot & Privacy settings."}
+    except Exception:
+        return {"error": "Cloud image analysis is unavailable."}
+
     prompt = VLM_PROMPT
     if child_context:
-        name = child_context.get("name", "the child")
+        # The child's name is never sent — only the age, which the model
+        # needs to read a child's face sensibly.
         age = child_context.get("age", 7)
-        prompt = (
-            f"You are analyzing the face of {name}, an autistic {age}-year-old.\n\n"
-            + prompt
-        )
+        prompt = f"You are analyzing the face of a {age}-year-old child.\n\n" + prompt
 
     try:
         from ai.multi_provider import generate_vision

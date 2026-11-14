@@ -1,5 +1,5 @@
 """
-ARIA AI Coping Coach
+Wanees AI Coping Coach
 Gemini-powered personalized coping strategy generator based on real-time emotion + child profile.
 """
 
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, Signal, QThread, QObject
 
-from ui.components import GlassCard, ARIAFaceWidget
+from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
@@ -227,14 +227,14 @@ class AICoachScreen(QWidget):
         self._rl.setContentsMargins(20, 16, 20, 16)
         self._rl.setSpacing(10)
 
-        self._aria_row = QHBoxLayout()
-        self._face = ARIAFaceWidget(size=80)
-        self._aria_msg = QLabel("Pick a feeling above and I'll give you 3 personalized strategies. ✨")
-        self._aria_msg.setWordWrap(True)
-        self._aria_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
-        self._aria_row.addWidget(self._face)
-        self._aria_row.addWidget(self._aria_msg, 1)
-        self._rl.addLayout(self._aria_row)
+        self._wanees_row = QHBoxLayout()
+        self._face = WaneesFaceWidget(size=80)
+        self._wanees_msg = QLabel("Pick a feeling above and I'll give you 3 personalized strategies. ✨")
+        self._wanees_msg.setWordWrap(True)
+        self._wanees_msg.setStyleSheet(f"font-size: 14px; color: {COLORS['teal_deep']}; font-weight: 600;")
+        self._wanees_row.addWidget(self._face)
+        self._wanees_row.addWidget(self._wanees_msg, 1)
+        self._rl.addLayout(self._wanees_row)
 
         self._suggestions_widget = QWidget()
         self._suggestions_widget.setStyleSheet("background: transparent;")
@@ -252,7 +252,7 @@ class AICoachScreen(QWidget):
 
     def _get_suggestions(self, feeling_key, feeling_label):
         self._face.set_expression("thinking")
-        self._aria_msg.setText(f"Thinking about how to help with {feeling_label.lower()}...")
+        self._wanees_msg.setText(f"Thinking about how to help with {feeling_label.lower()}...")
 
         # Clear previous suggestions
         while self._sl.count():
@@ -285,5 +285,5 @@ class AICoachScreen(QWidget):
         self._sl.addStretch()
 
         self._face.set_expression("happy")
-        self._aria_msg.setText("Here are 3 strategies just for you. Try one! ✨")
+        self._wanees_msg.setText("Here are 3 strategies just for you. Try one! ✨")
         self._thread.quit()

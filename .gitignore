@@ -32,6 +32,8 @@ config/app_config.local.json
 .env.*
 
 # Local databases and logs
+database/wanees.db
+database/wanees.db-journal
 database/aria.db
 database/aria.db-journal
 *.log
@@ -59,5 +61,10 @@ ruflo/
 
 .env
 ruvector.db
+database/wanees.db-wal
+database/wanees.db-shm
 database/aria.db-wal
 database/aria.db-shm
+
+# Wanees runtime data
+data/speech_cache/

@@ -1,6 +1,6 @@
 """
-ARIA Main Dashboard
-Central hub with animated ARIA face, status cards, and navigation grid.
+Wanees Main Dashboard
+Central hub with animated Wanees face, status cards, and navigation grid.
 """
 
 import math
@@ -15,7 +15,7 @@ from PySide6.QtGui import (
 )
 
 from ui.components import (
-    GlassCard, ARIAFaceWidget, StatusDot, ParticleBackground, ToastNotification
+    GlassCard, WaneesFaceWidget, StatusDot, ParticleBackground, ToastNotification
 )
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
 import database.db_manager as db
@@ -296,7 +296,7 @@ class DashboardScreen(QWidget):
 
     NAV_CARDS = [
         # Row 1: AI Conversation
-        ("talk",        "💬", "Talk with ARIA",      "AI conversation",             "#00BFA8"),
+        ("talk",        "💬", "Talk with Wanees",      "AI conversation",             "#00BFA8"),
         ("camera",      "📷", "Live Camera",          "Emotion detection",           "#1A7FA8"),
         ("photo",       "🖼️", "Photo Test",           "Import an image",             "#7B6EC4"),
         ("coach",       "🧠", "AI Coping Coach",      "Personal strategies",         "#00E5FF"),
@@ -321,7 +321,7 @@ class DashboardScreen(QWidget):
         ("rewards",     "⭐", "Star Jar",             "Earn rewards",                "#FFD700"),
         ("insights",    "💡", "AI Insights",          "Patterns & wins",             "#00BFA8"),
         ("biometric",   "❤️", "Biometric Monitor",    "HR + HRV + fusion",           "#FF6BC4"),
-        ("settings",    "⚙️", "Settings",             "Configure ARIA",              "#90A8C0"),
+        ("settings",    "⚙️", "Settings",             "Configure Wanees",              "#90A8C0"),
     ]
 
     def __init__(self, child_id=None, parent=None):
@@ -396,8 +396,8 @@ class DashboardScreen(QWidget):
         layout.setContentsMargins(12, 28, 12, 24)
         layout.setSpacing(6)
 
-        # ARIA logo
-        logo_lbl = QLabel("ARIA")
+        # Wanees logo
+        logo_lbl = QLabel("Wanees")
         logo_lbl.setStyleSheet(f"""
             font-size: 28px; font-weight: 900;
             color: {COLORS['teal']}; letter-spacing: 8px;
@@ -405,8 +405,8 @@ class DashboardScreen(QWidget):
         """)
         layout.addWidget(logo_lbl)
 
-        # ARIA face (small)
-        self._face_sidebar = ARIAFaceWidget(size=90)
+        # Wanees face (small)
+        self._face_sidebar = WaneesFaceWidget(size=90)
         layout.addWidget(self._face_sidebar, alignment=Qt.AlignHCenter)
 
         # Child name
@@ -543,21 +543,21 @@ class DashboardScreen(QWidget):
         layout.setContentsMargins(0, 28, 24, 28)
         layout.setSpacing(14)
 
-        # ── ARIA Face (big)
+        # ── Wanees Face (big)
         face_card = GlassCard(panel, radius=22)
         face_layout = QVBoxLayout(face_card)
         face_layout.setContentsMargins(16, 16, 16, 16)
         face_layout.setAlignment(Qt.AlignCenter)
 
-        self._aria_face = ARIAFaceWidget(size=150)
-        face_layout.addWidget(self._aria_face, alignment=Qt.AlignCenter)
+        self._wanees_face = WaneesFaceWidget(size=150)
+        face_layout.addWidget(self._wanees_face, alignment=Qt.AlignCenter)
 
-        self._aria_status_lbl = QLabel("ARIA is ready")
-        self._aria_status_lbl.setAlignment(Qt.AlignCenter)
-        self._aria_status_lbl.setStyleSheet(f"""
+        self._wanees_status_lbl = QLabel("Wanees is ready")
+        self._wanees_status_lbl.setAlignment(Qt.AlignCenter)
+        self._wanees_status_lbl.setStyleSheet(f"""
             font-size: 13px; font-weight: 600; color: {COLORS['teal']};
         """)
-        face_layout.addWidget(self._aria_status_lbl)
+        face_layout.addWidget(self._wanees_status_lbl)
         layout.addWidget(face_card)
 
         # ── Status
@@ -607,11 +607,11 @@ class DashboardScreen(QWidget):
     def _set_mode(self, mode):
         for btn in self._mode_buttons:
             btn.set_active(btn._label == mode)
-        self._aria_status_lbl.setText(f"ARIA in {mode}")
+        self._wanees_status_lbl.setText(f"Wanees in {mode}")
 
     def set_emotion(self, emotion: str):
         self._current_emotion = emotion
-        self._aria_face.set_expression(emotion)
+        self._wanees_face.set_expression(emotion)
         self._face_sidebar.set_expression(emotion)
         color = get_emotion_color(emotion)
         ui_labels = {

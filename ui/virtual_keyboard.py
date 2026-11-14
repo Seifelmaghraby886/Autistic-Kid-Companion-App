@@ -1,7 +1,7 @@
 """
-ARIA OS — Virtual Keyboard  (kiosk mode)
+Wanees OS — Virtual Keyboard  (kiosk mode)
 ========================================
-An on-screen keyboard so ARIA OS runs with no physical keyboard. The
+An on-screen keyboard so Wanees OS runs with no physical keyboard. The
 KeyboardManager installs one app-wide: whenever a text field gets focus the
 keyboard slides up from the bottom; short password fields (the parent PIN)
 get a big number pad instead of the full QWERTY layout.

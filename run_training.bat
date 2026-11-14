@@ -1,8 +1,8 @@
 @echo off
-title ARIA - Emotion Model Training
+title Wanees - Emotion Model Training
 cd /d "%~dp0"
 echo ============================================
-echo  ARIA Emotion Model Training
+echo  Wanees Emotion Model Training
 echo  This will take 30-90 minutes on CPU.
 echo ============================================
 echo.
@@ -25,6 +25,6 @@ print('Step 3: Evaluating...')
 evaluate_and_plot()
 
 print()
-print('Done! Launch ARIA with run_aria.bat')
+print('Done! Launch Wanees with run_wanees.bat')
 "
 pause

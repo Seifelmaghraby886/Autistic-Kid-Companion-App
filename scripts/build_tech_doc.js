@@ -1,10 +1,10 @@
 /*
- * Build "ARIA — Tech & Features Cheat Sheet" (DOCX).
+ * Build "Wanees — Tech & Features Cheat Sheet" (DOCX).
  *
  *   npm install -g docx     (one-time)
  *   node scripts/build_tech_doc.js
  *
- * Writes to:  docs/ARIA_Tech_and_Features.docx
+ * Writes to:  docs/WANEES_Tech_and_Features.docx
  */
 const fs = require("fs");
 const path = require("path");
@@ -149,7 +149,7 @@ function summaryTable() {
     ["Face detect",   "OpenCV Haar cascade",  "Fast on CPU; frontal-face is enough."],
     ["Emotion model", "Custom Keras CNN",     "Trained on FER-2013 in-house — we own it."],
     ["Audio",         "pygame.mixer",         "Reliable “still talking?” signal for the loop."],
-    ["Packaging",     "run_aria.bat",         "Easy to launch and debug during development."],
+    ["Packaging",     "run_wanees.bat",         "Easy to launch and debug during development."],
   ];
   const dataRows = data.map(([a, b, c], i) =>
     new TableRow({
@@ -177,7 +177,7 @@ const children = [];
 children.push(new Paragraph({
   spacing: { before: 120, after: 80 },
   children: [new TextRun({
-    text: "ARIA — Tech & Features Cheat Sheet",
+    text: "Wanees — Tech & Features Cheat Sheet",
     bold: true, size: 44, color: NAVY,
   })],
 }));
@@ -189,7 +189,7 @@ children.push(intro(
 children.push(new Paragraph({
   spacing: { before: 80, after: 200 },
   children: [new TextRun({
-    text: "Project: ARIA  ·  Stack: Python 3.11 + PySide6 + SQLite  ·  Author: Seif Elmaghraby",
+    text: "Project: Wanees  ·  Stack: Python 3.11 + PySide6 + SQLite  ·  Author: Seif Elmaghraby",
     size: 20, italics: true, color: GREY,
   })],
 }));
@@ -205,7 +205,7 @@ children.push(intro(
 // 1. Voice
 children.push(H3("1.  Voice conversation"));
 children.push(labelLine("What it does:",
-  "The child speaks; ARIA understands, replies out loud in Arabic, English, or German, " +
+  "The child speaks; Wanees understands, replies out loud in Arabic, English, or German, " +
   "and remembers what was said."));
 children.push(labelLine("How it is built:", ""));
 children.push(bullet("Mic is opened by core/auto_listening_engine.py — a state machine: IDLE → LISTENING → THINKING → SPEAKING."));
@@ -240,7 +240,7 @@ children.push(labelLine("Why this approach:",
 // 4. Scan mode
 children.push(H3("4.  Scan mode for non-verbal children"));
 children.push(labelLine("What it does:",
-  "ARIA reads each tile out loud (“Talk… Calm Zone… Games…”) and the child nods at the one they want."));
+  "Wanees reads each tile out loud (“Talk… Calm Zone… Games…”) and the child nods at the one they want."));
 children.push(bullet("core/scan_mode.py walks through the visible tiles one at a time."));
 children.push(bullet("Each label is spoken via speech/tts_engine.py."));
 children.push(bullet("Subscribes to face_input.gesture_detected — nod selects, shake or 6-second timeout advances."));
@@ -250,7 +250,7 @@ children.push(labelLine("Why it matters:",
 // 5. Multilang
 children.push(H3("5.  Multi-language support"));
 children.push(labelLine("What it does:",
-  "ARIA replies in Egyptian Arabic by default; the parent can switch to English or German per child."));
+  "Wanees replies in Egyptian Arabic by default; the parent can switch to English or German per child."));
 children.push(bullet("Child profile stores a language code (ar / en / de) in SQLite."));
 children.push(bullet("speech/stt_engine.py loads the matching Whisper / Google model on the fly."));
 children.push(bullet("speech/tts_engine.py picks the matching voice (Salma for Arabic, Jenny for English)."));
@@ -278,15 +278,15 @@ children.push(labelLine("Why this exists:",
 // 8. Per-child memory
 children.push(H3("8.  Per-child memory"));
 children.push(labelLine("What it does:",
-  "ARIA remembers things the child said earlier in the day, or earlier this week."));
-children.push(bullet("Every turn is logged to database/aria.db → chat_logs table."));
+  "Wanees remembers things the child said earlier in the day, or earlier this week."));
+children.push(bullet("Every turn is logged to database/wanees.db → chat_logs table."));
 children.push(bullet("ai/prompt_builder.py injects the last few turns into every prompt as context."));
 children.push(bullet("Memory is per-child — each profile has its own history, never mixed."));
 
 // 9. Kiosk + virtual keyboard
 children.push(H3("9.  Kiosk mode and virtual keyboard"));
 children.push(labelLine("What it does:",
-  "ARIA boots fullscreen with no window chrome. Any text field opens a touch-screen keyboard."));
+  "Wanees boots fullscreen with no window chrome. Any text field opens a touch-screen keyboard."));
 children.push(bullet("config/app_config.json → \"kiosk_mode\": true → main.py sets the frameless fullscreen flag."));
 children.push(bullet("ui/virtual_keyboard.py pops a top-level QWERTY for normal fields; a numpad for short password fields."));
 children.push(bullet("Keys use Qt::NoFocus so the field never loses focus."));
@@ -335,7 +335,7 @@ children.push(whyTable([
 // B3
 children.push(H3("B3.  Database — SQLite (not Postgres / MongoDB / Firebase)"));
 children.push(whyTable([
-  ["What we picked",     "SQLite (one file: database/aria.db)."],
+  ["What we picked",     "SQLite (one file: database/wanees.db)."],
   ["Alternatives",       "PostgreSQL, MongoDB, Firebase, MySQL."],
   ["Why SQLite",         "Single file — no server, no “did you forget to start the DB?” failure mode. " +
                          "Built into Python's standard library (zero install). Plenty fast for a few thousand " +
@@ -401,7 +401,7 @@ children.push(whyTable([
   ["Alternatives",        "DeepFace, FER+ pretrained, EmoNet."],
   ["Why custom",          "We know exactly what is inside the model — we trained it. That is defensible in the " +
                           "thesis. Smaller artefact (~5 MB .h5) than DeepFace's download bundle. Returns the seven " +
-                          "standard emotions we mapped to ARIA's response logic."],
+                          "standard emotions we mapped to Wanees's response logic."],
 ]));
 
 // B9
@@ -415,13 +415,13 @@ children.push(whyTable([
 ]));
 
 // B10
-children.push(H3("B10.  Packaging — run_aria.bat (a launcher)"));
+children.push(H3("B10.  Packaging — run_wanees.bat (a launcher)"));
 children.push(whyTable([
-  ["What we picked",  "run_aria.bat → calls the bundled Python 3.11 with main.py."],
+  ["What we picked",  "run_wanees.bat → calls the bundled Python 3.11 with main.py."],
   ["Alternatives",    "PyInstaller .exe, MSI installer, py2exe."],
   ["Why .bat",        "No 300 MB single-file exe to ship during development. Easy to debug — examiner or parent " +
                       "can see Python output if something goes wrong. Faster iteration cycle."],
-  ["Caveat for v2",   "Once ARIA ships to families post-graduation, we would switch to PyInstaller or MSIX for a " +
+  ["Caveat for v2",   "Once Wanees ships to families post-graduation, we would switch to PyInstaller or MSIX for a " +
                       "proper installer."],
 ]));
 
@@ -453,7 +453,7 @@ children.push(bullet("README.md — repository layout and run instructions."));
 // ─── document ────────────────────────────────────────────────── //
 const doc = new Document({
   creator: "Seif Elmaghraby",
-  title: "ARIA — Tech & Features Cheat Sheet",
+  title: "Wanees — Tech & Features Cheat Sheet",
   description: "Defensible walkthrough of feature builds and tech choices.",
   styles: {
     default: { document: { run: { font: "Arial", size: 22 } } },
@@ -495,7 +495,7 @@ const doc = new Document({
 
 const outDir = path.join(__dirname, "..", "docs");
 fs.mkdirSync(outDir, { recursive: true });
-const outFile = path.join(outDir, "ARIA_Tech_and_Features.docx");
+const outFile = path.join(outDir, "WANEES_Tech_and_Features.docx");
 
 Packer.toBuffer(doc).then((buf) => {
   fs.writeFileSync(outFile, buf);

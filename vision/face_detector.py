@@ -1,4 +1,4 @@
-"""ARIA Face Detector using OpenCV Haar Cascades."""
+"""Wanees Face Detector using OpenCV Haar Cascades."""
 
 import cv2
 import numpy as np

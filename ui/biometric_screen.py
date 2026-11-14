@@ -1,5 +1,5 @@
 """
-ARIA Biometric Monitor
+Wanees Biometric Monitor
 Live BPM + HRV + multimodal fusion. Supports Apple Watch CSV import.
 """
 
@@ -13,7 +13,7 @@ from PySide6.QtCore import Qt, Signal, QTimer, QPointF, QRectF
 from PySide6.QtGui import QPainter, QColor, QFont, QPen, QPainterPath, QLinearGradient, QBrush
 
 from ui.components import GlassCard
-from ui.aria_face_v2 import ARIAFaceV2
+from ui.wanees_face_v2 import WaneesFaceV2
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
 from biometric.heart_rate import HeartRateStream, fuse_face_and_biometric, child_resting_range
@@ -328,7 +328,7 @@ class BiometricScreen(QWidget):
         fl.setContentsMargins(20, 16, 20, 16)
         fl.setSpacing(16)
 
-        self._face = ARIAFaceV2(size=130)
+        self._face = WaneesFaceV2(size=130)
         self._face.set_expression("calm")
         fl.addWidget(self._face)
 

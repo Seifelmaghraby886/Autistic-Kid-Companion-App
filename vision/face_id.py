@@ -1,18 +1,18 @@
 """
-ARIA Face ID — optional parent feature (off by default)
+Wanees Face ID — optional parent feature (off by default)
 =======================================================
-Recognises which enrolled child is in front of the camera so ARIA OS can
+Recognises which enrolled child is in front of the camera so Wanees OS can
 auto-load their profile at startup.
 
 Dependency-free by design:
   * if OpenCV's contrib 'face' module is installed -> uses the LBPH
     recogniser (most reliable);
   * otherwise -> an ORB feature-matching fallback that needs only the base
-    opencv-python that ships with ARIA.
+    opencv-python that ships with Wanees.
 
 For the most reliable recognition, install the contrib build once:
     pip install opencv-contrib-python
-ARIA picks it up automatically — no code change needed.
+Wanees picks it up automatically — no code change needed.
 
 Enrollment images live in  models/faces/<child_id>/.
 """

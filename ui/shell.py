@@ -1,534 +1,484 @@
 """
-ARIA OS — Shell  (the voice-first home environment)
-===================================================
-This is the screen ARIA boots into. There is no menu to learn: ARIA's face
-*is* the home. She greets the child by name, listens automatically, talks
-back, and opens any tool by voice.
+Wanees OS — Home  (the robot's face + the child's picture cards)
+===============================================================
+This is the screen the robot boots into. The whole display is Wanees's face;
+along the bottom is one row of large picture cards — the child's voice.
 
-Large touch tiles are shown as a visible, reassuring backup — the app runs in
-kiosk mode (no mouse/keyboard) and a child can tap a tile — but the child
-never *has* to use them. The whole screen is driven by the persistent
-ConversationEngine; the shell only displays its state.
+    ┌──────────────────────────────────────────────┐
+    │                                          ⋯   │  ← parent: press and hold
+    │              ( the face )                    │
+    │                                              │
+    │        what Wanees just said (big text)      │
+    ├──────────────────────────────────────────────┤
+    │  ✋ Break │ 😊 I feel │ 🍎 I want │ 🎮 Play │ 🆘 Help │ 🎙 Talk │
+    └──────────────────────────────────────────────┘
+
+AAC first: every interaction can be done with the cards alone. Speech is an
+extra — Wanees also listens (when a parent allows it) and the 🎙 card is
+tap-to-talk. There are never more than six choices on screen, a card is
+always in the same place, and "break" is always one tap away.
+
+The screen only *displays*: what a card means is decided by
+core.interaction.InteractionController, what is said by ConversationEngine.
 """
 
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame, QProgressBar
-)
-from PySide6.QtCore import Qt, Signal, QTimer
-from PySide6.QtGui import QFont
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar,
+                               QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
-from ui.styles import MAIN_STYLE, COLORS
+import database.db_manager as db
+from aac import store
+from aac import vocabulary as vocab
+from ui.robot_face import RobotFace
+from ui.styles import COLORS
 
+INK = "#243B53"
+HOME_RETURN_MS = 20000          # the card row goes back to home after this idle time
 
-# ── localized status line per listening state ─────────────────────────
-_STATUS = {
-    "IDLE":      {"en": "Ready",                 "ar": "جاهزة",                  "de": "Bereit"},
-    "GREETING":  {"en": "Hello!",                "ar": "أهلاً بيك!",             "de": "Hallo!"},
-    "LISTENING": {"en": "I'm listening…  🎙️",    "ar": "أنا بسمعك…  🎙️",        "de": "Ich höre zu…  🎙️"},
-    "HEARD":     {"en": "Got it…",               "ar": "فهمت…",                  "de": "Verstanden…"},
-    "THINKING":  {"en": "Thinking…",             "ar": "بفكّر…",                 "de": "Ich denke nach…"},
-    "SPEAKING":  {"en": "ARIA is talking…",      "ar": "أريا بتتكلم…",           "de": "ARIA spricht…"},
-    "OPENING":   {"en": "Opening that for you…", "ar": "بفتحهالك…",              "de": "Wird geöffnet…"},
-    "PAUSED":    {"en": "Paused",                "ar": "متوقفة",                 "de": "Pausiert"},
-    "COMFORT":   {"en": "Let's take a calm moment  💙", "ar": "خلينا ناخد لحظة هدوء  💙", "de": "Eine ruhige Pause  💙"},
-    "ERROR":     {"en": "One moment…",           "ar": "لحظة واحدة…",            "de": "Einen Moment…"},
+_T = {
+    "talk":     {"en": "Talk",            "ar": "اتكلم"},
+    "back":     {"en": "Back",            "ar": "رجوع"},
+    "more":     {"en": "More",            "ar": "كمان"},
+    "ready":    {"en": "I'm ready",       "ar": "أنا جاهز"},
+    "hello":    {"en": "Hello!",          "ar": "أهلاً!"},
+    "you_said": {"en": "You:  ",          "ar": "إنت:  "},
+    "quiet":    {"en": "Quiet time. I am here.", "ar": "وقت هدوء. أنا هنا."},
+    "grownup":  {"en": "📣  Calling a grown-up",  "ar": "📣  بننادي حد كبير"},
+    "mic_off":  {"en": "The microphone is off. Use the cards.",
+                 "ar": "الميكروفون مقفول. استخدم الكروت."},
+    "no_mic":   {"en": "I can't hear the microphone. Use the cards.",
+                 "ar": "مش سامع الميكروفون. استخدم الكروت."},
+    "hold":     {"en": "Grown-ups: press and hold", "ar": "للكبار: دوس وخليك دايس"},
+    "comfort":  {"en": "I am here with you.\nWould you like a calm moment?",
+                 "ar": "أنا معاك.\nتحب ناخد لحظة هدوء؟"},
 }
 
-_HINT = {
-    "en": "Just talk to me — say things like “ARIA, open games” or “I feel sad”.",
-    "ar": "كلّمني وبس — زي «أريا افتحي الألعاب» أو «أنا حزين».",
-    "de": "Sprich einfach mit mir — z. B. „ARIA, öffne Spiele“ oder „Ich bin traurig“.",
-}
-_HEARD_PREFIX = {"en": "you said:  ", "ar": "إنت قلت:  ", "de": "du sagtest:  "}
 
-# small badge in the top bar: does the camera see the child?
-_PRESENCE = {
-    "seen":    {"en": "👀  I see you",        "ar": "👀  شايفاك",          "de": "👀  Ich sehe dich"},
-    "looking": {"en": "👁  Looking for you…",  "ar": "👁  بدور عليك…",      "de": "👁  Ich suche dich…"},
-}
+class AACCardButton(QPushButton):
+    """One large picture card: an emoji above a short label."""
 
-# tap-to-talk button label per listening state (a reliable manual backup)
-_TAP_LABEL = {
-    "idle":      {"en": "Tap to talk to ARIA", "ar": "دوس عشان تكلّم أريا",  "de": "Zum Reden tippen"},
-    "listening": {"en": "Listening… speak now", "ar": "بسمعك… اتكلّم دلوقتي", "de": "Ich höre… sprich"},
-    "thinking":  {"en": "ARIA is thinking…",    "ar": "أريا بتفكّر…",        "de": "ARIA denkt…"},
-    "speaking":  {"en": "Tap to talk",          "ar": "دوس عشان تتكلم",      "de": "Zum Reden tippen"},
-}
+    chosen = Signal(str)
 
-# camera-distress comfort offer (a soft card shown over the shell — never forced)
-_COMFORT_TEXT = {
-    "en": "I'm here with you 💙\nWould you like a calm moment together?",
-    "ar": "أنا معاك 💙\nتحب ناخد لحظة هدوء سوا؟",
-    "de": "Ich bin bei dir 💙\nMöchtest du einen ruhigen Moment?",
-}
-_COMFORT_BTN_CALM = {"en": "🌿  Calm Zone", "ar": "🌿  ركن الهدوء", "de": "🌿  Ruhe-Zone"}
-_COMFORT_BTN_OK   = {"en": "😊  I'm okay",  "ar": "😊  أنا كويس",   "de": "😊  Mir geht's gut"}
-
-# tile key -> (emoji, {lang: label}, accent colour) — verbal-child home
-_TILES = [
-    ("talk",      "💬", {"en": "Talk",     "ar": "اتكلم",   "de": "Reden"},   COLORS["teal"]),
-    ("calm",      "🌿", {"en": "Calm Zone","ar": "الهدوء",  "de": "Ruhe"},    COLORS["neon_cyan"]),
-    ("schedule",  "📅", {"en": "My Day",   "ar": "يومي",    "de": "Mein Tag"},COLORS["lavender_mid"]),
-    ("games",     "🎮", {"en": "Games",    "ar": "ألعاب",   "de": "Spiele"},  COLORS["warning"]),
-    ("camera",    "😊", {"en": "Feelings", "ar": "مشاعري",  "de": "Gefühle"}, COLORS["success"]),
-    ("dashboard", "⊞",  {"en": "More",     "ar": "المزيد",  "de": "Mehr"},    COLORS["neon_purple"]),
-]
-# Non-verbal home: the picture / communication board is FIRST because for a
-# non-verbal child it *is* their voice and must never be buried in menus.
-_TILES_NON_VERBAL = [
-    ("comms",     "🗣️", {"en": "Picture Talk", "ar": "صور للكلام", "de": "Bilder-Sprache"}, COLORS["teal"]),
-    ("calm",      "🌿", {"en": "Calm Zone",    "ar": "الهدوء",     "de": "Ruhe"},           COLORS["neon_cyan"]),
-    ("games",     "🎮", {"en": "Games",        "ar": "ألعاب",      "de": "Spiele"},         COLORS["warning"]),
-    ("schedule",  "📅", {"en": "My Day",       "ar": "يومي",       "de": "Mein Tag"},       COLORS["lavender_mid"]),
-    ("camera",    "😊", {"en": "Feelings",     "ar": "مشاعري",     "de": "Gefühle"},        COLORS["success"]),
-    ("dashboard", "⊞",  {"en": "More",         "ar": "المزيد",     "de": "Mehr"},           COLORS["neon_purple"]),
-]
-
-
-class ShellTile(QFrame):
-    """A large, touch-friendly module tile. Tapping it navigates by key."""
-
-    clicked = Signal(str)
-
-    def __init__(self, key, icon, label, color, parent=None):
+    def __init__(self, key, emoji, label, color, parent=None):
         super().__init__(parent)
-        self._key = key
+        self.key = key
+        self.custom = None
+        self._color = color
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedSize(150, 134)
-        self.setStyleSheet(f"""
-            QFrame {{
-                background: rgba(255,255,255,0.86);
-                border: 2px solid {color};
-                border-radius: 22px;
-            }}
-            QFrame:hover {{ background: rgba(255,255,255,0.99); }}
-        """)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMinimumSize(120, 118)
+        self.setMaximumWidth(280)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 16, 10, 14)
-        lay.setSpacing(8)
-        lay.setAlignment(Qt.AlignCenter)
+        lay.setContentsMargins(8, 10, 8, 10)
+        lay.setSpacing(4)
+        self._emoji = QLabel(emoji)
+        self._emoji.setAlignment(Qt.AlignCenter)
+        self._label = QLabel(label)
+        self._label.setAlignment(Qt.AlignCenter)
+        self._label.setWordWrap(True)
+        for w in (self._emoji, self._label):
+            w.setAttribute(Qt.WA_TransparentForMouseEvents)
+            lay.addWidget(w)
+        self.set_highlight(False)
+        self.clicked.connect(lambda: self.chosen.emit(self.key))
 
-        ic = QLabel(icon)
-        ic.setAlignment(Qt.AlignCenter)
-        ic.setStyleSheet("font-size: 44px; background: transparent; border: none;")
+    def label_text(self) -> str:
+        return self._label.text()
 
-        tx = QLabel(label)
-        tx.setAlignment(Qt.AlignCenter)
-        tx.setStyleSheet(
-            f"font-size: 15px; font-weight: 700; color: {COLORS['text']};"
-            f"background: transparent; border: none;"
-        )
-        lay.addWidget(ic)
-        lay.addWidget(tx)
+    def set_highlight(self, on: bool):
+        """Thick border while the scan menu is reading this card aloud."""
+        width = 6 if on else 3
+        bg = "#FFF8E1" if on else "#FFFFFF"
+        self.setStyleSheet(f"""
+            QPushButton {{
+                background: {bg}; border: {width}px solid {self._color};
+                border-radius: 24px;
+            }}
+            QPushButton:pressed {{ background: #E6F3F5; }}
+        """)
+        self._emoji.setStyleSheet("font-size: 46px; background: transparent; border: none;")
+        self._label.setStyleSheet(
+            f"font-size: 19px; font-weight: 700; color: {INK};"
+            f"background: transparent; border: none;")
 
-    def mousePressEvent(self, event):
-        self.clicked.emit(self._key)
-        super().mousePressEvent(event)
+
+class HoldButton(QWidget):
+    """Parent gate: fires only after a deliberate 1.5 s press-and-hold, so a
+    child tapping around the screen never lands in the grown-up area."""
+
+    held = Signal()
+    HOLD_MS = 1500
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(64, 64)
+        self._progress = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(30)
+        self._timer.timeout.connect(self._step)
+
+    def mousePressEvent(self, _e):
+        self._progress = 0.0
+        self._timer.start()
+
+    def mouseReleaseEvent(self, _e):
+        self._timer.stop()
+        self._progress = 0.0
+        self.update()
+
+    def _step(self):
+        self._progress += self._timer.interval() / self.HOLD_MS
+        if self._progress >= 1.0:
+            self._timer.stop()
+            self._progress = 0.0
+            self.held.emit()
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(36, 59, 83, 28))
+        p.drawEllipse(10, 10, 44, 44)
+        p.setBrush(QColor(36, 59, 83, 120))
+        for i in range(3):
+            p.drawEllipse(21 + i * 9, 30, 5, 5)
+        if self._progress > 0:
+            p.setBrush(Qt.NoBrush)
+            p.setPen(QPen(QColor(COLORS["teal"]), 5, Qt.SolidLine, Qt.RoundCap))
+            p.drawArc(8, 8, 48, 48, 90 * 16, int(-360 * 16 * self._progress))
 
 
-class ARIAShell(QWidget):
-    """Voice-first home. Displays the ConversationEngine; opens tools by key."""
+class WaneesShell(QWidget):
+    """The robot's home: face + AAC row. Displays the engine; decides nothing."""
 
     navigate = Signal(str)
 
-    def __init__(self, child_id, engine, parent=None):
+    def __init__(self, child_id, engine, interaction=None, parent=None):
         super().__init__(parent)
         self.child_id = child_id
         self.engine = engine
-        import database.db_manager as db
         self._child = db.get_child(child_id) or {}
         self._lang = self._child.get("language", "en")
-        self.setStyleSheet(MAIN_STYLE)
-        self._build_ui()
-        self._connect_engine()
+        self._clang = self._lang if self._lang in ("en", "ar") else "en"   # card text
+        self._prefs = db.get_robot_prefs(child_id)
+        self._mode = "home"
+        self._page = 0
+        self._category = None
+        self._cards = []
+        self._scan = None
 
-        # The shell owns the "start" trigger. This timer is a child widget,
-        # so if the child taps away before it fires, ARIAMainWindow's cleanup
-        # stops it — ARIA never starts listening on top of another screen.
+        if interaction is None:
+            from core.interaction import InteractionController
+            interaction = InteractionController(child_id, engine, parent=self)
+        self.interaction = interaction
+
+        self.setStyleSheet("background: #DDEBF2;")
+        if self._lang == "ar":
+            self.setLayoutDirection(Qt.RightToLeft)
+        self._home_timer = QTimer(self)        # must exist before the row is built
+        self._home_timer.setSingleShot(True)
+        self._home_timer.timeout.connect(self.show_home_row)
+        self._build_ui()
+        self._connect()
+
+        # Start once the screen has settled; a child timer dies with the widget
+        # so Wanees never greets on top of another screen.
         self._start_timer = QTimer(self)
         self._start_timer.setSingleShot(True)
         self._start_timer.timeout.connect(self._start_engine)
         self._start_timer.start(600)
 
-    def _start_engine(self):
-        """Begin ARIA's greeting + hands-free listening once the shell settled."""
-        if self.engine is not None and not self.engine.is_started():
-            self.engine.start()
-        # Non-verbal children: ARIA scans the home tiles after the greeting
-        # so the child can nod at the one they want.
-        if self._child.get("communication_level") == "non_verbal":
-            QTimer.singleShot(5500, self.start_scan_menu)
-
     # ── construction ─────────────────────────────────────────────────
     def _build_ui(self):
-        self._bg = ParticleBackground(self)
-        self._bg.lower()
-
         root = QVBoxLayout(self)
-        root.setContentsMargins(46, 22, 46, 26)
-        root.setSpacing(12)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        root.addLayout(self._build_top_bar())
-        root.addStretch(1)
-
-        # ARIA face — the heart of the home screen
-        self._face = ARIAFaceWidget(size=212)
-        root.addWidget(self._face, alignment=Qt.AlignHCenter)
-
-        # status line under the face
-        self._status = QLabel(self._tr(_STATUS, "GREETING"))
-        self._status.setAlignment(Qt.AlignCenter)
-        self._status.setStyleSheet(
-            f"font-size: 17px; font-weight: 800; color: {COLORS['teal_deep']};"
-        )
-        root.addWidget(self._status)
-
-        # live microphone level — lets a parent SEE that ARIA hears the child
-        self._mic_bar = QProgressBar()
-        self._mic_bar.setRange(0, 100)
-        self._mic_bar.setValue(0)
-        self._mic_bar.setTextVisible(False)
-        self._mic_bar.setFixedSize(260, 8)
-        root.addWidget(self._mic_bar, alignment=Qt.AlignHCenter)
-
-        # conversation card — ARIA's reply + what the child said
-        card = GlassCard(self, radius=22)
-        cl = QVBoxLayout(card)
-        cl.setContentsMargins(30, 20, 30, 20)
-        cl.setSpacing(6)
-        self._reply = QLabel("…")
-        self._reply.setWordWrap(True)
-        self._reply.setAlignment(Qt.AlignCenter)
-        self._reply.setStyleSheet(
-            f"font-size: 20px; font-weight: 600; color: {COLORS['text']};"
-            f"background: transparent;"
-        )
-        self._reply.setMinimumHeight(66)
-        self._heard = QLabel("")
-        self._heard.setWordWrap(True)
-        self._heard.setAlignment(Qt.AlignCenter)
-        self._heard.setStyleSheet(
-            f"font-size: 13px; font-style: italic; color: {COLORS['text_light']};"
-            f"background: transparent;"
-        )
-        cl.addWidget(self._reply)
-        cl.addWidget(self._heard)
-        root.addWidget(card)
-
-        # tap-to-talk — a big, reliable manual backup. ARIA also listens
-        # hands-free, but a child can always tap this to talk right now.
-        self._talk_btn = QPushButton("🎙   " + self._tr(_TAP_LABEL, "idle"))
-        self._talk_btn.setCursor(Qt.PointingHandCursor)
-        self._talk_btn.setFixedHeight(62)
-        self._talk_btn.setMinimumWidth(330)
-        self._talk_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 {COLORS['teal']}, stop:1 {COLORS['teal_deep']});
-                color: white; border: none; border-radius: 31px;
-                font-size: 17px; font-weight: 800; padding: 0 38px;
-            }}
-            QPushButton:hover  {{ background: {COLORS['teal_glow']}; color: {COLORS['text']}; }}
-            QPushButton:pressed {{ background: {COLORS['teal_deep']}; }}
-        """)
-        self._talk_btn.clicked.connect(self._on_talk_btn)
-        btn_row = QHBoxLayout()
-        btn_row.addStretch()
-        btn_row.addWidget(self._talk_btn)
-        btn_row.addStretch()
-        root.addLayout(btn_row)
-
-        # gentle hint
-        hint = QLabel(self._lang_pick(_HINT))
-        hint.setAlignment(Qt.AlignCenter)
-        hint.setWordWrap(True)
-        hint.setStyleSheet(f"font-size: 12px; color: {COLORS['text_dim']};")
-        root.addWidget(hint)
-
-        root.addStretch(1)
-
-        # AI suggestion card — the intelligence bus proposes the next
-        # activity from the session context; tapping it navigates there.
-        self._suggest_dest = None
-        self._suggest_card = QPushButton()
-        self._suggest_card.setCursor(Qt.PointingHandCursor)
-        self._suggest_card.setVisible(False)
-        self._suggest_card.setMinimumHeight(52)
-        self._suggest_card.setStyleSheet(f"""
-            QPushButton {{
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 rgba(0,191,168,0.14), stop:1 rgba(179,136,255,0.14));
-                color: {COLORS['text']};
-                border: 1.6px solid rgba(0,191,168,0.45);
-                border-radius: 16px;
-                padding: 10px 26px; font-size: 15px; font-weight: 700;
-            }}
-            QPushButton:hover {{
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 rgba(0,191,168,0.26), stop:1 rgba(179,136,255,0.26));
-            }}
-        """)
-        self._suggest_card.clicked.connect(self._open_suggestion)
-        root.addWidget(self._suggest_card, alignment=Qt.AlignCenter)
+        level = self._prefs.get("animation_level", "normal")
         try:
-            from core.child_context import get_context
-            ctx = get_context()
-            ctx.suggestion_ready.connect(self._on_suggestion)
-            QTimer.singleShot(900, lambda: ctx.request_suggestion(self._lang))
-            # Long idles on the home screen: refresh the suggestion every
-            # 2 minutes so it tracks the child's latest mood and activity.
-            self._suggest_timer = QTimer(self)
-            self._suggest_timer.timeout.connect(
-                lambda: ctx.request_suggestion(self._lang))
-            self._suggest_timer.start(120_000)
+            from ui.styles import reduce_motion
+            if reduce_motion() and level == "normal":
+                level = "low"
         except Exception:
             pass
+        self._face = RobotFace(animation_level=level)
+        root.addWidget(self._face, 1)
 
-        # touch-backup tiles — for a non-verbal child, surface the picture
-        # board first so it's never buried under menus.
-        tile_set = (_TILES_NON_VERBAL
-                    if self._child.get("communication_level") == "non_verbal"
-                    else _TILES)
-        tiles = QHBoxLayout()
-        tiles.setSpacing(16)
-        tiles.setAlignment(Qt.AlignCenter)
-        for key, icon, labels, color in tile_set:
-            tile = ShellTile(key, icon, self._lang_pick(labels), color)
-            tile.clicked.connect(self.navigate.emit)
-            tiles.addWidget(tile)
-        root.addLayout(tiles)
-        # cache for the scan menu
-        self._tile_set = tile_set
+        # overlays on the face (children of the face so they move with it)
+        self._parent_btn = HoldButton(self._face)
+        self._parent_btn.setToolTip(self._tr("hold"))
+        self._parent_btn.held.connect(lambda: self.navigate.emit("parent_hub"))
 
-        # comfort offer card — a soft overlay shown when the camera notices
-        # sustained distress. Never forced: two big choices, auto-dismisses.
+        self._presence = QLabel("", self._face)
+        self._presence.setFixedSize(16, 16)
+        self._presence.setStyleSheet("background: rgba(36,59,83,0.18); border-radius: 8px;")
+
+        self._banner = QLabel("", self._face)
+        self._banner.setAlignment(Qt.AlignCenter)
+        self._banner.setStyleSheet(
+            f"background: #FFF3D6; color: {INK}; border: 3px solid #F0B040;"
+            f"border-radius: 22px; font-size: 24px; font-weight: 800; padding: 12px 28px;")
+        self._banner.hide()
+        self._banner_timer = QTimer(self)
+        self._banner_timer.setSingleShot(True)
+        self._banner_timer.timeout.connect(self._banner.hide)
+
+        # caption strip: Wanees's words, and what he heard
+        strip = QFrame()
+        strip.setStyleSheet("background: #DDEBF2;")
+        sl = QVBoxLayout(strip)
+        sl.setContentsMargins(40, 0, 40, 8)
+        sl.setSpacing(2)
+        self._reply = QLabel(self._tr("hello"))
+        self._reply.setAlignment(Qt.AlignCenter)
+        self._reply.setWordWrap(True)
+        self._reply.setMinimumHeight(64)
+        self._reply.setStyleSheet(
+            f"font-size: 27px; font-weight: 700; color: {INK}; background: transparent;")
+        self._heard = QLabel("")
+        self._heard.setAlignment(Qt.AlignCenter)
+        self._heard.setStyleSheet(
+            "font-size: 15px; color: #5A6F8A; background: transparent;")
+        self._mic_bar = QProgressBar()
+        self._mic_bar.setRange(0, 100)
+        self._mic_bar.setTextVisible(False)
+        self._mic_bar.setFixedSize(220, 6)
+        self._mic_bar.setStyleSheet(
+            "QProgressBar { background: rgba(36,59,83,0.10); border: none; border-radius: 3px; }"
+            f"QProgressBar::chunk {{ background: {COLORS['teal']}; border-radius: 3px; }}")
+        self._mic_bar.setVisible(False)
+        sl.addWidget(self._reply)
+        sl.addWidget(self._heard)
+        sl.addWidget(self._mic_bar, alignment=Qt.AlignHCenter)
+        root.addWidget(strip)
+
+        # the AAC row
+        self._row_frame = QFrame()
+        self._row_frame.setFixedHeight(176)
+        self._row_frame.setStyleSheet("background: #CFE0E8;")
+        self._row = QHBoxLayout(self._row_frame)
+        self._row.setContentsMargins(26, 14, 26, 18)
+        self._row.setSpacing(16)
+        root.addWidget(self._row_frame)
+
         self._comfort_card = self._build_comfort_card()
         self._comfort_card.hide()
         self._comfort_timer = QTimer(self)
         self._comfort_timer.setSingleShot(True)
         self._comfort_timer.timeout.connect(self._comfort_dismiss)
 
-        # right-to-left layout for Arabic
-        if self._lang == "ar":
-            self.setLayoutDirection(Qt.RightToLeft)
+        self.show_home_row()
 
-    # ── AI suggestion card ────────────────────────────────────────────
-    def _on_suggestion(self, dest: str, title: str, reason: str):
-        """Fill and reveal the suggestion card (queued from a worker thread)."""
-        try:
-            self._suggest_dest = dest
-            self._suggest_card.setText(f"{title}   ·   {reason}")
-            self._suggest_card.setVisible(True)
-        except RuntimeError:
-            return  # shell was torn down before the suggestion arrived
-
-        # Pre-readers can't use a text card — ARIA says it out loud, once,
-        # a few seconds after the greeting so the audio never overlaps.
-        # Non-verbal children skip this: their scan menu speaks instead.
-        if (not getattr(self, "_suggestion_spoken", False)
-                and self._child.get("communication_level") != "non_verbal"):
-            self._suggestion_spoken = True
-
-            def _speak_it(r=reason):
-                try:
-                    from speech.tts_engine import speak
-                    speak(r, self._child_id, style="soft")
-                except Exception:
-                    pass
-            QTimer.singleShot(6000, _speak_it)
-
-    def _open_suggestion(self):
-        if self._suggest_dest:
-            self.navigate.emit(self._suggest_dest)
-
-    def _build_top_bar(self):
-        top = QHBoxLayout()
-        brand = QLabel("ARIA OS")
-        brand.setStyleSheet(
-            f"font-size: 25px; font-weight: 900; color: {COLORS['teal']};"
-            f"letter-spacing: 7px;"
-        )
-        top.addWidget(brand)
-
-        name = (self._child.get("name") or "").split(" ")[0]
-        if name:
-            who = QLabel(f"  ·  {name}")
-            who.setStyleSheet(f"font-size: 15px; color: {COLORS['text_light']};")
-            top.addWidget(who)
-        top.addStretch()
-
-        # presence badge — tells the user whether ARIA can see them
-        self._presence_lbl = QLabel(self._lang_pick(_PRESENCE["looking"]))
-        self._presence_lbl.setStyleSheet(f"""
-            QLabel {{
-                background: rgba(122,140,170,0.16); color: {COLORS['text_light']};
-                border: 1.2px solid rgba(122,140,170,0.35); border-radius: 14px;
-                padding: 6px 14px; font-size: 12px; font-weight: 700;
-            }}
-        """)
-        top.addWidget(self._presence_lbl)
-        top.addSpacing(10)
-
-        # Parent-only: switch / add / delete child profiles (PIN-gated in
-        # main.py). The robot boots straight past the picker, so this is the
-        # way back to it.
-        profiles_btn = QPushButton("👨‍👩‍👧")
-        profiles_btn.setCursor(Qt.PointingHandCursor)
-        profiles_btn.setFixedSize(52, 42)
-        profiles_btn.setToolTip("Switch child (parent PIN)")
-        profiles_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(122,140,170,0.14); color: {COLORS['text_light']};
-                border: 1.5px solid rgba(122,140,170,0.35); border-radius: 14px;
-                font-size: 18px;
-            }}
-            QPushButton:hover {{ background: rgba(122,140,170,0.30); }}
-        """)
-        profiles_btn.clicked.connect(lambda: self.navigate.emit("profiles"))
-        top.addWidget(profiles_btn)
-        top.addSpacing(8)
-
-        gear_btn = QPushButton("⚙  Setup")
-        gear_btn.setCursor(Qt.PointingHandCursor)
-        gear_btn.setFixedHeight(42)
-        gear_btn.setToolTip("Provider Control Center")
-        gear_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(122,140,170,0.14); color: {COLORS['text_light']};
-                border: 1.5px solid rgba(122,140,170,0.35); border-radius: 14px;
-                padding: 6px 16px; font-size: 13px; font-weight: 700;
-            }}
-            QPushButton:hover {{ background: rgba(122,140,170,0.30); }}
-        """)
-        gear_btn.clicked.connect(lambda: self.navigate.emit("providers"))
-        top.addWidget(gear_btn)
-        top.addSpacing(8)
-
-        parent_btn = QPushButton("👤  Parent")
-        parent_btn.setCursor(Qt.PointingHandCursor)
-        parent_btn.setFixedHeight(42)
-        parent_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.12); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 14px;
-                padding: 8px 22px; font-size: 13px; font-weight: 700;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.24); }}
-        """)
-        parent_btn.clicked.connect(lambda: self.navigate.emit("parent"))
-        top.addWidget(parent_btn)
-        return top
-
-    # ── engine wiring ────────────────────────────────────────────────
-    def _connect_engine(self):
+    def _connect(self):
+        ia = self.interaction
+        ia.navigate_requested.connect(self.navigate.emit)
+        ia.said.connect(self._on_child_said)
+        ia.followups_changed.connect(self._on_followups)
+        ia.offer_changed.connect(self._on_offer)
+        ia.parent_needed.connect(self._on_parent_needed)
+        ia.quiet_changed.connect(self._on_quiet)
+        ia.replied.connect(self._on_card_reply)
         if self.engine is None:
             return
         self.engine.state_changed.connect(self._on_state)
-        self.engine.aria_replied.connect(self._on_reply)
+        self.engine.wanees_replied.connect(self._on_reply)
         self.engine.user_said.connect(self._on_user_said)
         self.engine.emotion_updated.connect(self._on_emotion)
         self.engine.partial_volume.connect(self._on_volume)
         self.engine.listening_error.connect(self._on_listen_error)
 
-    def _on_talk_btn(self):
-        """Tap-to-talk: ask the engine to listen right now."""
-        if self.engine is not None:
-            self.engine.listen_now()
+    def _start_engine(self):
+        if self.engine is not None and not self.engine.is_started():
+            self.engine.start()
+        if self._child.get("communication_level") == "non_verbal":
+            QTimer.singleShot(5500, self.start_scan_menu)
 
-    def _on_volume(self, level):
-        if hasattr(self, "_mic_bar"):
-            self._mic_bar.setValue(int(max(0.0, min(1.0, level)) * 100))
+    # ── the card row ─────────────────────────────────────────────────
+    def _set_row(self, cards):
+        """Replace the row. `cards` = list of dicts {key, emoji, label, color}."""
+        while self._row.count():
+            item = self._row.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        self._cards = []
+        self._row.addStretch(1)
+        for c in cards:
+            btn = AACCardButton(c["key"], c["emoji"], c["label"], c["color"])
+            btn.custom = c.get("custom")
+            btn.chosen.connect(self._on_card)
+            self._row.addWidget(btn, 4)
+            self._cards.append(btn)
+        self._row.addStretch(1)
 
-    def _on_listen_error(self, msg):
-        warn = {
-            "en": "I can't hear the microphone — tap 🎙 to talk",
-            "ar": "مش لاقية الميكروفون — دوس 🎙 عشان تتكلم",
-            "de": "Kein Mikrofon — tippe 🎙 zum Reden",
-        }
-        self._status.setText(warn.get(self._lang, warn["en"]))
+    def card_keys(self):
+        """Keys currently on the row (used by tests and the scan menu)."""
+        return [b.key for b in self._cards]
 
+    def _nav_card(self, key, emoji):
+        return {"key": f"_{key}", "emoji": emoji, "label": self._tr(key), "color": "#8A9CB8"}
+
+    def show_home_row(self):
+        self._mode, self._category, self._page = "home", None, 0
+        self._home_timer.stop()
+        quiet = self.interaction._states.is_quiet()
+        first = ({"key": "_ready", "emoji": "👋", "label": self._tr("ready"), "color": "#4CAF90"}
+                 if quiet else store.card_dict("break", self._clang))
+        cards = [first]
+        for key, emoji, labels, color in vocab.CATEGORIES:
+            cards.append({"key": f"_cat:{key}", "emoji": emoji,
+                          "label": vocab.text(labels, self._clang), "color": color})
+        cards.append({"key": "_talk", "emoji": "🎙", "label": self._tr("talk"),
+                      "color": COLORS["teal_deep"]})
+        self._set_row(cards)
+
+    def show_category(self, category, page=0):
+        self._mode, self._category = "category", category
+        board = store.board(self.child_id, category, self._clang)
+        # never more than six things on the row: back + 5 cards, or
+        # back + 4 cards + "more" when the category needs a second page
+        all_pages = store.pages(board, 5 if len(board) <= 5 else 4)
+        self._page = max(0, min(page, len(all_pages) - 1))
+        cards = [self._nav_card("back", "⬅️")] + list(all_pages[self._page])
+        if self._page + 1 < len(all_pages):
+            cards.append(self._nav_card("more", "➡️"))
+        self._set_row(cards)
+        self._home_timer.start(HOME_RETURN_MS)
+
+    def _on_followups(self, cards):
+        if cards:
+            self._mode = "followups"
+            self._set_row([self._nav_card("back", "⬅️")] + list(cards)[:3])
+            self._home_timer.start(HOME_RETURN_MS)
+        elif self._mode != "offer":
+            self.show_home_row()
+
+    def _on_offer(self, waiting):
+        if waiting:
+            self._mode = "offer"
+            self._set_row([store.card_dict("yes", self._clang),
+                           store.card_dict("no", self._clang)])
+            self._home_timer.start(HOME_RETURN_MS)
+        elif self._mode == "offer":
+            self._mode = "home"
+
+    def _on_card(self, key):
+        try:
+            from audio.audio_manager import get_audio
+            get_audio().play_sfx("tap")
+        except Exception:
+            pass
+        btn = next((b for b in self._cards if b.key == key), None)
+        self._stop_scan()
+        if key == "_back":
+            self.interaction.interpreter.clear_offer()
+            self.show_home_row()
+        elif key == "_more":
+            self.show_category(self._category, self._page + 1)
+        elif key == "_ready":
+            self.interaction.leave_quiet()
+        elif key == "_talk":
+            if self.engine is not None:
+                self.engine.listen_now()
+        elif key.startswith("_cat:"):
+            self.show_category(key.split(":", 1)[1])
+        else:
+            self.interaction.select(key, btn.custom if btn is not None else None)
+
+    # ── what the interaction layer reports ───────────────────────────
+    def _on_child_said(self, text):
+        if text:
+            self._heard.setText(self._tr("you_said") + text)
+
+    def _on_card_reply(self, text, expression):
+        self._reply.setText(text)
+        self._face.set_expression(expression)
+
+    def _on_parent_needed(self, _message):
+        self._banner.setText(self._tr("grownup"))
+        self._banner.adjustSize()
+        self._place_overlays()
+        self._banner.show()
+        self._banner.raise_()
+        self._banner_timer.start(12000)
+
+    def _on_quiet(self, quiet):
+        if quiet:
+            self._face.set_expression("calm")
+        self.show_home_row()
+
+    # ── engine → display ─────────────────────────────────────────────
     def _on_state(self, state):
-        self._status.setText(self._tr(_STATUS, state))
-        if hasattr(self, "_mic_bar") and state != "LISTENING":
+        self._mic_bar.setVisible(state == "LISTENING")
+        if state != "LISTENING":
             self._mic_bar.setValue(0)
-        if hasattr(self, "_talk_btn"):
-            key = {"LISTENING": "listening", "THINKING": "thinking",
-                   "SPEAKING": "speaking"}.get(state, "idle")
-            self._talk_btn.setText("🎙   " + self._tr(_TAP_LABEL, key))
         face = self._face
         if state == "LISTENING":
             face.set_speaking(False)
             face.set_expression("listening")
-        elif state == "THINKING":
+        elif state in ("THINKING", "HEARD"):
             face.set_speaking(False)
             face.set_expression("thinking")
-        elif state == "SPEAKING":
+        elif state in ("SPEAKING", "GREETING"):
             face.set_speaking(True)
-        elif state == "GREETING":
-            face.set_expression("happy")
         elif state == "COMFORT":
             face.set_speaking(False)
             face.set_expression("comfort")
-        elif state in ("PAUSED", "IDLE", "ERROR"):
+        else:                                   # IDLE / PAUSED / ERROR / OPENING
             face.set_speaking(False)
+            if face.expression() in ("listening", "thinking"):
+                face.set_expression("calm")
 
     def _on_reply(self, resp):
         if not isinstance(resp, dict):
             return
         self._reply.setText(resp.get("reply", ""))
         self._face.set_expression(resp.get("face_expression", "calm"))
-        self._face.set_speaking(True)
 
     def _on_user_said(self, text):
         if text:
-            self._heard.setText(self._lang_pick(_HEARD_PREFIX) + text)
+            self._heard.setText(self._tr("you_said") + text)
+
+    def _on_volume(self, level):
+        self._mic_bar.setValue(int(max(0.0, min(1.0, level)) * 100))
+
+    def _on_listen_error(self, msg):
+        self._reply.setText(self._tr("mic_off" if msg == "microphone_off" else "no_mic"))
+        self._face.set_expression("confused")
 
     def _on_emotion(self, emotion):
-        # ambient camera emotion (Phase 3): reflect it softly when idle
-        if self.engine is not None and getattr(self.engine, "_auto", None):
-            if self.engine._auto.state.value in ("LISTENING", "IDLE", "PAUSED"):
-                self._face.set_expression(emotion)
+        """Camera observation — a hint, never a fact. Shown only if a parent
+        enabled it, only when idle, and never as a mirrored negative face."""
+        if not self._prefs.get("emotion_observation", False):
+            return
+        if not self._face.is_speaking() and self._face.expression() in ("calm", "neutral"):
+            self._face.set_expression(emotion)
 
     def set_emotion(self, emotion):
-        """Called by ARIAMainWindow when the ambient emotion changes."""
         self._on_emotion(emotion)
 
-    # ── camera presence feedback ─────────────────────────────────────
+    # ── camera presence + gestures ───────────────────────────────────
     def set_presence(self, present: bool):
-        """Camera-presence feedback so the child SEES that ARIA sees them."""
-        if not hasattr(self, "_presence_lbl"):
-            return
-        key = "seen" if present else "looking"
-        self._presence_lbl.setText(self._lang_pick(_PRESENCE[key]))
-        col = COLORS["success"] if present else COLORS["text_light"]
-        bg = "rgba(0,217,160,0.18)" if present else "rgba(122,140,170,0.16)"
-        self._presence_lbl.setStyleSheet(f"""
-            QLabel {{
-                background: {bg}; color: {col};
-                border: 1.2px solid {col}; border-radius: 14px;
-                padding: 6px 14px; font-size: 12px; font-weight: 700;
-            }}
-        """)
+        col = "#00D9A0" if present else "rgba(36,59,83,0.18)"
+        self._presence.setStyleSheet(f"background: {col}; border-radius: 8px;")
 
-    # ── head-gesture handling (scan mode + comfort card) ─────────────
     def on_gesture(self, gesture: str):
-        """Receive a head nod / shake from FaceInputEngine via main."""
-        # If the scan menu is active, feed it.
-        if getattr(self, "_scan", None) is not None and self._scan.is_active():
+        if self._scan is not None and self._scan.is_active():
             self._scan.on_gesture(gesture)
             return
-        # If the comfort card is showing, nod = accept, shake = dismiss.
-        if hasattr(self, "_comfort_card") and self._comfort_card.isVisible():
+        if self._comfort_card.isVisible():
             if gesture == "nod":
                 self._comfort_accept()
             elif gesture == "shake":
                 self._comfort_dismiss()
+        elif self._mode == "offer":
+            self.interaction.select("yes" if gesture == "nod" else "no")
 
-    # ── scan menu (non-verbal: ARIA reads options aloud, child nods/shakes) ─
+    # ── scan menu (non-verbal, hands-free: Wanees reads, the child nods) ─
     def start_scan_menu(self):
-        """ARIA reads the tiles aloud one by one — the child nods to pick."""
-        if getattr(self, "_scan", None) is None:
+        if self._scan is None:
             try:
                 from core.scan_mode import ScanController
                 self._scan = ScanController(self.child_id, parent=self)
@@ -538,111 +488,62 @@ class ARIAShell(QWidget):
                 return
         if self._scan.is_active():
             return
-        options = [(self._lang_pick(labels), key)
-                   for key, icon, labels, color in self._tile_set]
-        self._scan.start(options, on_select=self._on_scan_pick)
+        options = [(b.label_text(), b.key) for b in self._cards]
+        if options:
+            self._scan.start(options, on_select=self._on_card)
 
-    def _on_scan_option(self, index, label):
-        """Highlight the tile ARIA is currently reading."""
-        # status hints what ARIA is asking
-        hint = {"en": f"… {label}?", "ar": f"… {label}؟", "de": f"… {label}?"}
-        try:
-            self._status.setText(hint.get(self._lang, hint["en"]))
-        except Exception:
-            pass
-
-    def _on_scan_pick(self, key):
-        """The child nodded — open that tool."""
-        self.navigate.emit(key)
+    def _on_scan_option(self, index, _label):
+        for i, b in enumerate(self._cards):
+            b.set_highlight(i == index)
 
     def _on_scan_finished(self, value):
-        """Scan ended (selection or 3-pass timeout)."""
-        if value is None:
-            # No choice after 3 passes — quietly resume listening for verbal kids
-            if self.engine is not None:
-                try:
-                    self.engine.resume_listening()
-                except Exception:
-                    pass
-            try:
-                self._status.setText(self._tr(_STATUS, "IDLE"))
-            except Exception:
-                pass
+        for b in self._cards:
+            b.set_highlight(False)
+        if value is not None and str(value).startswith("_cat:"):
+            QTimer.singleShot(900, self.start_scan_menu)     # read the new row
 
-    # ── comfort offer (camera-distress) ──────────────────────────────
+    def _stop_scan(self):
+        if self._scan is not None and self._scan.is_active():
+            self._scan.stop()
+            for b in self._cards:
+                b.set_highlight(False)
+
+    # ── comfort offer (camera noticed possible distress — never forced) ─
     def _build_comfort_card(self):
         card = QFrame(self)
         card.setObjectName("comfortCard")
-        card.setFixedSize(470, 250)
-        card.setStyleSheet(f"""
-            QFrame#comfortCard {{
-                background: rgba(255,255,255,0.99);
-                border: 3px solid {COLORS['neon_purple']};
-                border-radius: 28px;
-            }}
-        """)
+        card.setFixedSize(560, 300)
+        card.setStyleSheet(
+            "QFrame#comfortCard { background: #FFFFFF; border: 4px solid #6B9FD4;"
+            " border-radius: 30px; }")
         v = QVBoxLayout(card)
-        v.setContentsMargins(32, 26, 32, 26)
-        v.setSpacing(18)
-
-        self._comfort_msg = QLabel(self._lang_pick(_COMFORT_TEXT))
+        v.setContentsMargins(30, 24, 30, 24)
+        v.setSpacing(16)
+        self._comfort_msg = QLabel(self._tr("comfort"))
         self._comfort_msg.setWordWrap(True)
         self._comfort_msg.setAlignment(Qt.AlignCenter)
         self._comfort_msg.setStyleSheet(
-            f"font-size: 19px; font-weight: 700; color: {COLORS['text']};"
-            f"background: transparent; border: none;"
-        )
+            f"font-size: 24px; font-weight: 700; color: {INK}; background: transparent; border: none;")
         v.addWidget(self._comfort_msg)
-
-        btns = QHBoxLayout()
-        btns.setSpacing(14)
-        calm = QPushButton(self._lang_pick(_COMFORT_BTN_CALM))
-        calm.setCursor(Qt.PointingHandCursor)
-        calm.setFixedHeight(58)
-        calm.setStyleSheet(f"""
-            QPushButton {{
-                background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 {COLORS['teal']}, stop:1 {COLORS['neon_cyan']});
-                color: white; border: none; border-radius: 18px;
-                font-size: 15px; font-weight: 800;
-            }}
-            QPushButton:hover {{ background: {COLORS['teal_glow']}; }}
-        """)
-        calm.clicked.connect(self._comfort_accept)
-        okay = QPushButton(self._lang_pick(_COMFORT_BTN_OK))
-        okay.setCursor(Qt.PointingHandCursor)
-        okay.setFixedHeight(58)
-        okay.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(122,140,170,0.16); color: {COLORS['text']};
-                border: 1.5px solid rgba(122,140,170,0.40); border-radius: 18px;
-                font-size: 15px; font-weight: 800;
-            }}
-            QPushButton:hover {{ background: rgba(122,140,170,0.30); }}
-        """)
-        okay.clicked.connect(self._comfort_dismiss)
-        btns.addWidget(calm, 1)
-        btns.addWidget(okay, 1)
-        v.addLayout(btns)
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        yes = AACCardButton("yes", "✅", vocab.text(vocab.CARDS["yes"].label, self._clang), "#4CAF90")
+        no = AACCardButton("no", "❌", vocab.text(vocab.CARDS["no"].label, self._clang), "#D96B6B")
+        yes.chosen.connect(lambda _k: self._comfort_accept())
+        no.chosen.connect(lambda _k: self._comfort_dismiss())
+        row.addWidget(yes)
+        row.addWidget(no)
+        v.addLayout(row)
         return card
 
     def show_comfort_offer(self, emotion="sad"):
-        """Gently surface a Calm Zone offer (camera noticed sustained distress)."""
-        if not hasattr(self, "_comfort_card"):
+        if self.interaction._states.is_quiet():
             return
-        self._comfort_msg.setText(self._lang_pick(_COMFORT_TEXT))
         self._face.set_expression("comfort")
-        self._position_comfort_card()
+        self._place_overlays()
         self._comfort_card.show()
         self._comfort_card.raise_()
-        self._comfort_timer.start(22000)     # auto-dismiss if the child ignores it
-
-    def _position_comfort_card(self):
-        if not hasattr(self, "_comfort_card"):
-            return
-        cw, ch = self._comfort_card.width(), self._comfort_card.height()
-        self._comfort_card.move(max(0, (self.width() - cw) // 2),
-                                max(0, (self.height() - ch) // 2))
+        self._comfort_timer.start(22000)
 
     def _comfort_accept(self):
         self._comfort_timer.stop()
@@ -652,18 +553,27 @@ class ARIAShell(QWidget):
     def _comfort_dismiss(self):
         self._comfort_timer.stop()
         self._comfort_card.hide()
+        self._face.set_expression("calm")
 
     # ── helpers ──────────────────────────────────────────────────────
-    def _lang_pick(self, mapping):
-        return mapping.get(self._lang, mapping.get("en", ""))
+    def _tr(self, key):
+        entry = _T.get(key, {})
+        return entry.get(self._clang, entry.get("en", key))
 
-    def _tr(self, table, key):
-        entry = table.get(key, table.get("IDLE", {}))
-        return entry.get(self._lang, entry.get("en", key))
+    def _place_overlays(self):
+        fw = self._face.width()
+        rtl = self._lang == "ar"
+        self._parent_btn.move(8 if rtl else fw - 72, 8)
+        self._presence.move(fw - 34 if rtl else 18, 22)
+        self._banner.move(max(0, (fw - self._banner.width()) // 2), 24)
+        cw, ch = self._comfort_card.width(), self._comfort_card.height()
+        self._comfort_card.move(max(0, (self.width() - cw) // 2),
+                                max(0, (self.height() - ch) // 2 - 40))
 
     def resizeEvent(self, event):
-        if hasattr(self, "_bg"):
-            self._bg.resize(self.size())
-        if hasattr(self, "_comfort_card") and self._comfort_card.isVisible():
-            self._position_comfort_card()
         super().resizeEvent(event)
+        self._place_overlays()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, self._place_overlays)

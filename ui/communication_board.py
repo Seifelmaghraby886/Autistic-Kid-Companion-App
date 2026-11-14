@@ -1,323 +1,137 @@
 """
-ARIA Non-Verbal Communication Board
-Large visual buttons for minimally verbal children.
+Wanees — full picture board ("Picture Talk").
+
+The home screen shows the cards one small row at a time. This screen is the
+same per-child board laid out in full for a child (or a therapist working
+with one) who wants to see a whole category at once: category tabs across
+the top, the category's cards as a large grid below, Wanees's face and reply
+at the side.
+
+It uses exactly the same vocabulary, parent customisation and interaction
+controller as the home row — a card means the same thing everywhere.
 """
 
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QGridLayout,
-    QScrollArea, QFrame
-)
-from PySide6.QtCore import Qt, Signal, QTimer
-from PySide6.QtGui import (
-    QPainter, QColor, QPainterPath, QFont, QLinearGradient, QPen
-)
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QPushButton,
+                               QVBoxLayout, QWidget)
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground
-from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
+from aac import store
+from aac import vocabulary as vocab
+from ui.robot_face import RobotFace
+from ui.shell import AACCardButton
 
-
-BUTTONS = {
-    "en": [
-        ("🛑", "I need a break",    "stop",       "#D96B6B"),
-        ("😊", "I am happy",        "happy",      "#4CAF90"),
-        ("😢", "I am sad",          "sad",        "#6B9FD4"),
-        ("🔊", "Too loud",          "loud",       "#E8956D"),
-        ("💧", "I want water",      "water",      "#38B8B0"),
-        ("👨‍👩‍👧", "I want mom/dad", "parent",     "#D8A0E8"),
-        ("🎮", "I want to play",    "play",       "#4CAF90"),
-        ("✋", "Stop please",       "stop_now",   "#D96B6B"),
-        ("😴", "I'm tired",         "tired",      "#A8B8D0"),
-        ("🍎", "I'm hungry",        "hungry",     "#F0C040"),
-        ("🤗", "I need a hug",      "hug",        "#FFB347"),
-        ("🎵", "I like music",      "music",      "#9B8EC4"),
-    ],
-    "ar": [
-        ("🛑", "محتاج راحة",       "stop",       "#D96B6B"),
-        ("😊", "أنا مبسوط",        "happy",      "#4CAF90"),
-        ("😢", "أنا زعلان",        "sad",        "#6B9FD4"),
-        ("🔊", "الصوت عالي",       "loud",       "#E8956D"),
-        ("💧", "عايز أشرب",        "water",      "#38B8B0"),
-        ("👨‍👩‍👧", "عايز ماما/بابا", "parent",     "#D8A0E8"),
-        ("🎮", "عايز ألعب",        "play",       "#4CAF90"),
-        ("✋", "وقف لو سمحت",      "stop_now",   "#D96B6B"),
-        ("😴", "أنا تعبان",        "tired",      "#A8B8D0"),
-        ("🍎", "أنا جعان",         "hungry",     "#F0C040"),
-        ("🤗", "محتاج حضن",        "hug",        "#FFB347"),
-        ("🎵", "بحب الموسيقى",     "music",      "#9B8EC4"),
-    ],
-    "de": [
-        ("🛑", "Ich brauche Pause",         "stop",    "#D96B6B"),
-        ("😊", "Ich bin glücklich",          "happy",   "#4CAF90"),
-        ("😢", "Ich bin traurig",            "sad",     "#6B9FD4"),
-        ("🔊", "Es ist zu laut",             "loud",    "#E8956D"),
-        ("💧", "Ich möchte Wasser",          "water",   "#38B8B0"),
-        ("👨‍👩‍👧", "Ich möchte Mama/Papa",   "parent",  "#D8A0E8"),
-        ("🎮", "Ich möchte spielen",         "play",    "#4CAF90"),
-        ("✋", "Stopp bitte",                "stop_now","#D96B6B"),
-        ("😴", "Ich bin müde",               "tired",   "#A8B8D0"),
-        ("🍎", "Ich bin hungrig",            "hungry",  "#F0C040"),
-        ("🤗", "Ich brauche Umarmung",       "hug",     "#FFB347"),
-        ("🎵", "Ich mag Musik",              "music",   "#9B8EC4"),
-    ],
-}
-
-ARIA_RESPONSES = {
-    "en": {
-        "stop":    "Okay! Let's take a break. 🛑",
-        "happy":   "I'm so happy you're happy! 😊",
-        "sad":     "I'm here with you. It's okay to be sad. 💙",
-        "loud":    "I'll help make things quieter. 🤫",
-        "water":   "Please get some water! 💧",
-        "parent":  "Let's call mom or dad right now. 👨‍👩‍👧",
-        "play":    "Yes! Let's play! 🎮",
-        "stop_now":"Of course. Stopping right now. ✋",
-        "tired":   "Rest is important. Take it easy. 😴",
-        "hungry":  "Let's find something yummy to eat! 🍎",
-        "hug":     "Sending you a big virtual hug! 🤗",
-        "music":   "Music makes everything better! 🎵",
-    },
-    "ar": {
-        "stop":    "تمام! خلينا ناخد راحة. 🛑",
-        "happy":   "أنا مبسوط إنك مبسوط! 😊",
-        "sad":     "أنا معاك. عادي تحس بزعل. 💙",
-        "loud":    "هاساعدك تعمل الأمور أهدى. 🤫",
-        "water":   "اشرب ماية! 💧",
-        "parent":  "خلينا ننادي ماما أو بابا دلوقتي. 👨‍👩‍👧",
-        "play":    "أيوه! خلينا نلعب! 🎮",
-        "stop_now":"طبعاً. هوقف دلوقتي. ✋",
-        "tired":   "الراحة مهمة. ارتاح شوية. 😴",
-        "hungry":  "خلينا نلاقي حاجة تتاكل! 🍎",
-        "hug":     "بعتلك حضن كبير! 🤗",
-        "music":   "الموسيقى بتحسن كل حاجة! 🎵",
-    },
-    "de": {
-        "stop":    "Okay! Machen wir eine Pause. 🛑",
-        "happy":   "Ich freue mich, dass du glücklich bist! 😊",
-        "sad":     "Ich bin bei dir. Es ist okay, traurig zu sein. 💙",
-        "loud":    "Ich helfe, es ruhiger zu machen. 🤫",
-        "water":   "Bitte hol dir etwas Wasser! 💧",
-        "parent":  "Lass uns Mama oder Papa rufen. 👨‍👩‍👧",
-        "play":    "Ja! Lass uns spielen! 🎮",
-        "stop_now":"Natürlich. Ich höre sofort auf. ✋",
-        "tired":   "Ruhe ist wichtig. Erhol dich. 😴",
-        "hungry":  "Lass uns etwas Leckeres finden! 🍎",
-        "hug":     "Ich schicke dir eine große Umarmung! 🤗",
-        "music":   "Musik macht alles besser! 🎵",
-    },
-}
-
-
-class CommButton(QWidget):
-    pressed = Signal(str, str, str)  # action, label, color
-
-    def __init__(self, icon, label, action, color, parent=None):
-        super().__init__(parent)
-        self._action = action
-        self._color = color
-        self._hover = False
-        self._pressed_anim = 0.0
-        self.setFixedSize(160, 120)
-        self.setCursor(Qt.PointingHandCursor)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(4)
-        layout.setAlignment(Qt.AlignCenter)
-
-        icon_lbl = QLabel(icon)
-        icon_lbl.setAlignment(Qt.AlignCenter)
-        icon_lbl.setStyleSheet("font-size: 40px; background: transparent;")
-
-        label_lbl = QLabel(label)
-        label_lbl.setAlignment(Qt.AlignCenter)
-        label_lbl.setWordWrap(True)
-        label_lbl.setStyleSheet(f"font-size: 12px; font-weight: 700; color: {COLORS['text']}; background: transparent;")
-
-        layout.addWidget(icon_lbl)
-        layout.addWidget(label_lbl)
-
-    def enterEvent(self, e):
-        self._hover = True; self.update()
-    def leaveEvent(self, e):
-        self._hover = False; self.update()
-    def mousePressEvent(self, e):
-        if e.button() == Qt.LeftButton:
-            self.pressed.emit(self._action, "", self._color)
-            self._animate_press()
-    def _animate_press(self):
-        self._pressed_anim = 1.0
-        self.update()
-        QTimer.singleShot(150, lambda: self._reset_press())
-    def _reset_press(self):
-        self._pressed_anim = 0.0
-        self.update()
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
-        c = QColor(self._color)
-        path = QPainterPath()
-        r = 18 - self._pressed_anim * 4
-        path.addRoundedRect(4, 4, w - 8, h - 8, r, r)
-
-        if self._pressed_anim > 0:
-            c.setAlpha(200)
-            painter.fillPath(path, c)
-            text_c = QColor("white")
-        elif self._hover:
-            bg = QColor(c.red(), c.green(), c.blue(), 50)
-            painter.fillPath(path, bg)
-            border_c = QColor(c)
-            border_c.setAlpha(200)
-            from PySide6.QtGui import QPen
-            painter.setPen(QPen(border_c, 2.5))
-            painter.drawPath(path)
-        else:
-            bg = QColor(c.red(), c.green(), c.blue(), 20)
-            painter.fillPath(path, bg)
-            border_c = QColor(c)
-            border_c.setAlpha(80)
-            from PySide6.QtGui import QPen
-            painter.setPen(QPen(border_c, 1.5))
-            painter.drawPath(path)
+INK = "#243B53"
+_BACK = {"en": "Home", "ar": "البيت"}
+_HINT = {"en": "Tap a picture to tell me.", "ar": "دوس على صورة عشان تقولّي."}
 
 
 class CommunicationBoardScreen(QWidget):
     go_back = Signal()
+    navigate = Signal(str)
 
-    def __init__(self, child_id, parent=None):
+    def __init__(self, child_id, interaction=None, parent=None):
         super().__init__(parent)
         self._child_id = child_id
-        self._child_data = db.get_child(child_id) or {}
-        self.setStyleSheet(MAIN_STYLE)
-        self._build_ui()
+        self._child = db.get_child(child_id) or {}
+        self._lang = self._child.get("language", "en")
+        self._clang = self._lang if self._lang in ("en", "ar") else "en"
+        if interaction is None:
+            from core.interaction import InteractionController
+            interaction = InteractionController(child_id, None, parent=self)
+        self.interaction = interaction
+        self.interaction.replied.connect(self._on_reply)
+        self.interaction.navigate_requested.connect(self.navigate.emit)
 
-    def _build_ui(self):
-        self._bg = ParticleBackground(self)
-        self._bg.lower()
+        self.setStyleSheet("background: #DDEBF2;")
+        if self._lang == "ar":
+            self.setLayoutDirection(Qt.RightToLeft)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(28, 18, 28, 22)
+        root.setSpacing(14)
 
-        main = QVBoxLayout(self)
-        main.setContentsMargins(28, 24, 28, 24)
-        main.setSpacing(14)
-
-        # Header
-        hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
-        back_btn.clicked.connect(self.go_back.emit)
-
-        lang = self._child_data.get("language", "en")
-        titles = {"en": "🔤 How do you feel?", "ar": "🔤 إيه إحساسك؟", "de": "🔤 Wie fühlst du dich?"}
-        title = QLabel(titles.get(lang, titles["en"]))
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
-
-        hdr.addWidget(back_btn)
-        hdr.addSpacing(20)
-        hdr.addWidget(title)
-        hdr.addStretch()
-        main.addLayout(hdr)
+        top = QHBoxLayout()
+        top.setSpacing(12)
+        back = QPushButton("🏠  " + _BACK[self._clang])
+        back.setFixedHeight(64)
+        back.setMinimumWidth(160)
+        back.setFocusPolicy(Qt.NoFocus)
+        back.setStyleSheet(self._tab_css("#38B8B0", False))
+        back.clicked.connect(self.go_back.emit)
+        top.addWidget(back)
+        self._tabs = {}
+        for key, emoji, labels, color in [("core", "✋", {"en": "Now", "ar": "دلوقتي"}, "#D96B6B")] \
+                + list(vocab.CATEGORIES):
+            b = QPushButton(f"{emoji}  {vocab.text(labels, self._clang)}")
+            b.setFixedHeight(64)
+            b.setFocusPolicy(Qt.NoFocus)
+            b.clicked.connect(lambda _=False, k=key: self.show_category(k))
+            top.addWidget(b, 1)
+            self._tabs[key] = (b, color)
+        root.addLayout(top)
 
         body = QHBoxLayout()
-        body.setSpacing(18)
+        body.setSpacing(20)
+        grid_host = QWidget()
+        self._grid = QGridLayout(grid_host)
+        self._grid.setSpacing(16)
+        self._grid.setContentsMargins(0, 0, 0, 0)
+        body.addWidget(grid_host, 3)
 
-        # ── Left: buttons grid
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setStyleSheet("background: transparent; border: none;")
+        side = QVBoxLayout()
+        self._face = RobotFace(animation_level=db.get_robot_prefs(child_id).get(
+            "animation_level", "normal"))
+        self._face.setMinimumSize(300, 220)
+        side.addWidget(self._face, 2)
+        self._reply = QLabel(_HINT[self._clang])
+        self._reply.setWordWrap(True)
+        self._reply.setAlignment(Qt.AlignCenter)
+        self._reply.setStyleSheet(f"font-size: 24px; font-weight: 700; color: {INK}; background: transparent;")
+        side.addWidget(self._reply, 1)
+        body.addLayout(side, 2)
+        root.addLayout(body, 1)
 
-        buttons_w = QWidget()
-        buttons_w.setStyleSheet("background: transparent;")
-        grid = QGridLayout(buttons_w)
-        grid.setSpacing(14)
-        grid.setContentsMargins(0, 0, 0, 0)
+        self._cards = []
+        self.show_category("core")
 
-        button_data = BUTTONS.get(lang, BUTTONS["en"])
-        for i, (icon, label, action, color) in enumerate(button_data):
-            btn = CommButton(icon, label, action, color, self)
-            btn.pressed.connect(self._on_button_press)
-            grid.addWidget(btn, i // 4, i % 4)
+    @staticmethod
+    def _tab_css(color, active):
+        bg = color if active else "#FFFFFF"
+        fg = "#FFFFFF" if active else INK
+        return (f"QPushButton {{ background: {bg}; color: {fg}; border: 3px solid {color};"
+                f" border-radius: 20px; font-size: 20px; font-weight: 700; padding: 0 12px; }}")
 
-        scroll.setWidget(buttons_w)
-        body.addWidget(scroll, 1)
+    def show_category(self, category):
+        for key, (btn, color) in self._tabs.items():
+            btn.setStyleSheet(self._tab_css(color, key == category))
+        while self._grid.count():
+            item = self._grid.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        cards = (store.core_cards(self._clang) if category == "core"
+                 else store.board(self._child_id, category, self._clang))
+        self._cards = []
+        cols = 3 if len(cards) <= 6 else 4
+        for i, c in enumerate(cards):
+            btn = AACCardButton(c["key"], c["emoji"], c["label"], c["color"])
+            btn.custom = c.get("custom")
+            btn.setMaximumWidth(16777215)
+            btn.chosen.connect(self._on_card)
+            self._grid.addWidget(btn, i // cols, i % cols)
+            self._cards.append(btn)
 
-        # ── Right: ARIA reaction
-        right = QVBoxLayout()
-        right.setSpacing(14)
+    def card_keys(self):
+        return [b.key for b in self._cards]
 
-        face_card = GlassCard(self, radius=22)
-        fc = QVBoxLayout(face_card)
-        fc.setContentsMargins(20, 20, 20, 20)
-        fc.setAlignment(Qt.AlignCenter)
-
-        self._aria_face = ARIAFaceWidget(size=140)
-        fc.addWidget(self._aria_face, alignment=Qt.AlignCenter)
-
-        self._aria_response_lbl = QLabel("Tap any button to tell ARIA how you feel!")
-        self._aria_response_lbl.setAlignment(Qt.AlignCenter)
-        self._aria_response_lbl.setWordWrap(True)
-        self._aria_response_lbl.setStyleSheet(f"""
-            font-size: 14px; font-weight: 600;
-            color: {COLORS['teal_deep']}; padding: 10px;
-            line-height: 1.6;
-        """)
-        fc.addWidget(self._aria_response_lbl)
-        right.addWidget(face_card)
-
-        # Last pressed display
-        self._last_pressed = QLabel("")
-        self._last_pressed.setAlignment(Qt.AlignCenter)
-        self._last_pressed.setStyleSheet(f"font-size: 40px; padding: 10px;")
-        right.addWidget(self._last_pressed)
-
-        right.addStretch()
-        body.addLayout(right)
-        main.addLayout(body, 1)
-
-    def _on_button_press(self, action, label, color):
-        lang = self._child_data.get("language", "en")
-        responses = ARIA_RESPONSES.get(lang, ARIA_RESPONSES["en"])
-        response = responses.get(action, "I hear you! 💙")
-        self._aria_response_lbl.setText(response)
-
-        # Set face
-        expr_map = {
-            "happy":    "happy",
-            "sad":      "sad",
-            "stop":     "thinking",
-            "stop_now": "thinking",
-            "loud":     "surprised",
-            "water":    "calm",
-            "parent":   "calm",
-            "play":     "happy",
-            "tired":    "sleepy",
-            "hungry":   "thinking",
-            "hug":      "happy",
-            "music":    "happy",
-        }
-        self._aria_face.set_expression(expr_map.get(action, "calm"))
-
-        # Log
-        db.log_emotion(self._child_id, action, 0.9,
-                       source="comm_board", action=f"button_{action}")
-
-        # TTS
+    def _on_card(self, key):
+        btn = next((b for b in self._cards if b.key == key), None)
         try:
-            from speech.tts_engine import speak
-            QTimer.singleShot(50, lambda: speak(response, self._child_id))
+            from audio.audio_manager import get_audio
+            get_audio().play_sfx("tap")
         except Exception:
             pass
+        self.interaction.select(key, btn.custom if btn is not None else None)
 
-    def resizeEvent(self, event):
-        if hasattr(self, '_bg'):
-            self._bg.resize(self.size())
-        super().resizeEvent(event)
+    def _on_reply(self, text, expression):
+        self._reply.setText(text)
+        self._face.set_expression(expression)

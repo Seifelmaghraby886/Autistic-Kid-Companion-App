@@ -1,5 +1,5 @@
 """
-ARIA AI Social Story Generator
+Wanees AI Social Story Generator
 Generate custom social stories using Gemini for specific situations.
 """
 
@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal, QThread, QObject
 from PySide6.QtGui import QFont
 
-from ui.components import GlassCard, ARIAFaceWidget, ParticleBackground, ToastNotification
+from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground, ToastNotification
 from ui.styles import MAIN_STYLE, COLORS
 import database.db_manager as db
 
@@ -202,7 +202,7 @@ class StoryGeneratorScreen(QWidget):
         sl.setSpacing(10)
 
         story_top = QHBoxLayout()
-        self._face = ARIAFaceWidget(size=80)
+        self._face = WaneesFaceWidget(size=80)
         self._face.set_expression("calm")
         self._story_title = QLabel("Your Story Will Appear Here")
         self._story_title.setStyleSheet(f"font-size: 18px; font-weight: 800; color: {COLORS['text']};")
@@ -264,7 +264,7 @@ class StoryGeneratorScreen(QWidget):
         self._story_text.setPlainText("✨ Generating your story...")
         self._face.set_expression("thinking")
         self._read_btn.setEnabled(False)
-        self._status_lbl.setText("ARIA is writing a personalized story...")
+        self._status_lbl.setText("Wanees is writing a personalized story...")
 
         self._thread = QThread()
         self._worker = StoryWorker(situation, self._child_id)

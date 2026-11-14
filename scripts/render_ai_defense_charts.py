@@ -115,7 +115,7 @@ for b, v in zip(bars, refusal):
 # Shaded "safer-by-default" zone, label moved to top-left so it doesn't
 # overlap the title or the bar labels.
 ax.axhspan(60, 100, facecolor="#E8F3F1", alpha=0.55, zorder=0)
-ax.text(0.02, 0.96, "Cautious-by-default zone (what ARIA needs)",
+ax.text(0.02, 0.96, "Cautious-by-default zone (what Wanees needs)",
         transform=ax.transAxes, ha="left", va="top",
         color="#2F6F66", fontsize=10, fontweight="bold", style="italic",
         bbox=dict(facecolor="white", edgecolor="#5BA89C",
@@ -172,7 +172,7 @@ ax.spines["right"].set_visible(False)
 
 ax.text(0.5, -0.18,
         "Source: Vectara Hughes Hallucination Leaderboard (HHEM-2.3) — github.com/vectara/hallucination-leaderboard.\n"
-        "ARIA's response: Claude is not the lowest here — that is why we use a multi-provider fallback plus a safety filter.",
+        "Wanees's response: Claude is not the lowest here — that is why we use a multi-provider fallback plus a safety filter.",
         ha="center", va="top", transform=ax.transAxes,
         fontsize=8.5, color="#64748B", style="italic")
 

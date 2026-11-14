@@ -1,7 +1,7 @@
 {
-  "app_name": "ARIA",
-  "app_full_name": "Adaptive Robotic Interaction Assistant",
-  "app_subtitle": "A 24/7 AI Companion Platform for Autistic Children",
+  "app_name": "Wanees",
+  "app_full_name": "Wanees — ونيس, the companion robot",
+  "app_subtitle": "An AI companion robot for autistic children",
   "version": "1.0.0",
   "gemini_api_key": "",
   "gemini_model": "gemini-2.5-flash",
@@ -25,7 +25,7 @@
   "ollama_enabled": false,
   "ollama_url": "http://localhost:11434",
   "ollama_model": "llama3.2:3b",
-  "cerebras_model": "llama-3.3-70b",
+  "cerebras_model": "gpt-oss-120b",
   "openrouter_model": "meta-llama/llama-3.3-70b-instruct:free",
   "gemini_extra_keys": [],
   "groq_api_key": "",
@@ -58,5 +58,6 @@
     "stt_elevenlabs": true
   },
   "reduce_motion": false,
-  "auto_start_child": true
+  "auto_start_child": true,
+  "robot_voice": "male"
 }

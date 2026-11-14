@@ -1,5 +1,5 @@
 """
-ARIA Parent Profile Setup
+Wanees Parent Profile Setup
 Beautiful first-time setup with animated steps.
 """
 
@@ -135,12 +135,12 @@ class ParentProfileSetup(QWidget):
 
         # Header
         header = QHBoxLayout()
-        aria_lbl = QLabel("ARIA")
-        aria_lbl.setStyleSheet(f"""
+        wanees_lbl = QLabel("Wanees")
+        wanees_lbl.setStyleSheet(f"""
             font-size: 26px; font-weight: 900;
             color: {COLORS['teal']}; letter-spacing: 6px;
         """)
-        header.addWidget(aria_lbl)
+        header.addWidget(wanees_lbl)
         header.addStretch()
         setup_lbl = QLabel("Parent Setup")
         setup_lbl.setStyleSheet(f"font-size: 14px; color: {COLORS['text_light']};")
@@ -207,7 +207,7 @@ class ParentProfileSetup(QWidget):
         layout = QVBoxLayout(w)
         layout.setSpacing(0)
 
-        title = QLabel("Welcome to ARIA 👋")
+        title = QLabel("Welcome to Wanees 👋")
         title.setStyleSheet(f"font-size: 26px; font-weight: 800; color: {COLORS['text']};")
         subtitle = QLabel("Let's set up your parent account to get started.")
         subtitle.setStyleSheet(f"font-size: 14px; color: {COLORS['text_light']}; margin-bottom: 28px;")
