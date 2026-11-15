@@ -36,7 +36,7 @@
   "openai_model": "gpt-4o-mini",
   "tts_preferred": "auto",
   "elevenlabs_api_key": "",
-  "elevenlabs_voice_id": "EXAVITQu4vr4xnSDxMaL",
+  "elevenlabs_voice_id": "nPczCjzI2devNBz1zQrb",
   "elevenlabs_model": "eleven_multilingual_v2",
   "kiosk_mode": true,
   "ambient_emotion_enabled": false,
