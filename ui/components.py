@@ -109,7 +109,9 @@ class GlassCard(QFrame):
 # ══════════════════════════════════════════════════════════════
 #  Animated Wanees Face — use v2 (holographic robot head)
 # ══════════════════════════════════════════════════════════════
-from ui.wanees_face_v2 import WaneesFaceV2 as WaneesFaceWidget  # noqa: F401
+# Every screen shows the same Wanees: the new face, as a compact tile.
+# (The earlier holographic head lives on in ui/wanees_face_v2.py.)
+from ui.robot_face import CompactRobotFace as WaneesFaceWidget  # noqa: F401
 
 
 class _LegacyARIAFaceWidget(QWidget):

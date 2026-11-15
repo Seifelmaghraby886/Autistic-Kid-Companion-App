@@ -315,13 +315,13 @@ class MusicPlayerScreen(QWidget):
 
     def _on_volume(self, val):
         self._volume = val / 100.0
-        # Restart with new volume if playing
-        if self._current_sound:
-            try:
-                from audio.sound_garden import play_sound
-                play_sound(self._current_sound, self._volume, loop=True)
-            except Exception:
-                pass
+        # Change the level of the sound that is playing — smoothly, without
+        # restarting it. The parent's master volume still caps the result.
+        try:
+            from audio.audio_manager import get_audio
+            get_audio().set_ambient_gain(min(1.0, self._volume * 2.0))
+        except Exception:
+            pass
 
     def _on_back(self):
         self._stop()

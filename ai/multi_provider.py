@@ -116,7 +116,8 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
             # minutes; a network blip might. Either way the child must not
             # wait for the same dead provider on every sentence.
             msg = str(e).lower()
-            auth = any(s in msg for s in ("401", "403", "invalid api key", "leaked",
+            auth = any(s in msg for s in ("401", "402", "403", "payment required",
+                                          "invalid api key", "leaked",
                                           "unauthorized", "permission"))
             _mark_provider_down(fn.__name__, 900 if auth else 45)
             print(f"[{fn.__name__} failed: {str(e)[:160]}]")

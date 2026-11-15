@@ -100,7 +100,7 @@ class QuizView(QWidget):
         self._buttons = []
         self._locked = False
         v = QVBoxLayout(self)
-        v.setContentsMargins(40, 10, 40, 24)
+        v.setContentsMargins(40, 10, 40, 104)
         v.setSpacing(12)
 
         self._dots = _Dots()
@@ -172,7 +172,7 @@ class QuizView(QWidget):
         self._buttons = []
         for c in rnd.choices:
             text = f"{c.emoji}\n{c.label}" if c.emoji else c.label
-            b = _big_button(text, c.color, min_h=130, font=26 if c.emoji else 44)
+            b = _big_button(text, c.color, min_h=130, font=32 if c.emoji else 46)
             b.clicked.connect(lambda _=False, cid=c.id, btn=b: self._tap(cid, btn))
             self._row.addWidget(b)
             self._buttons.append(b)
@@ -212,7 +212,7 @@ class MemoryView(QWidget):
         self.game = game
         self._lang = lang
         v = QVBoxLayout(self)
-        v.setContentsMargins(60, 10, 60, 24)
+        v.setContentsMargins(60, 10, 60, 104)
         v.setSpacing(14)
         self._dots = _Dots()
         v.addWidget(self._dots)
@@ -346,7 +346,7 @@ class GamesScreen(QWidget):
     def _build_lobby(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.setContentsMargins(40, 10, 40, 30)
+        v.setContentsMargins(40, 10, 40, 104)
         sub = QLabel(_t("pick", self._glang))
         sub.setAlignment(Qt.AlignCenter)
         sub.setStyleSheet(f"font-size: 24px; font-weight: 600; color: {INK}; background: transparent;")
@@ -381,7 +381,7 @@ class GamesScreen(QWidget):
     def _build_intro(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.setContentsMargins(60, 6, 60, 30)
+        v.setContentsMargins(60, 6, 60, 104)
         v.setSpacing(14)
         self._intro_face = RobotFace(animation_level=self._prefs.get("animation_level", "normal"))
         self._intro_face.setMinimumHeight(200)
@@ -447,7 +447,7 @@ class GamesScreen(QWidget):
     def _build_done(self):
         w = QWidget()
         v = QVBoxLayout(w)
-        v.setContentsMargins(60, 6, 60, 30)
+        v.setContentsMargins(60, 6, 60, 104)
         v.setSpacing(12)
         self._done_face = RobotFace(animation_level=self._prefs.get("animation_level", "normal"))
         self._done_face.setMinimumHeight(190)

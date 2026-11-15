@@ -300,8 +300,14 @@ def cache_phrase(text: str, lang: str, style: str = "soft") -> str:
     voice, rate = default_voice(lang), TTS_STYLE_RATE.get(style, "-15%")
     if phrase_cache.get(text, voice, rate):
         return "exists"
-    mp3 = _generate_edge_tts_mp3(text, voice, rate)
-    if not mp3 or not os.path.exists(mp3) or os.path.getsize(mp3) == 0:
+    mp3 = None
+    for attempt in range(3):            # the service occasionally returns no audio
+        mp3 = _generate_edge_tts_mp3(text, voice, rate)
+        if mp3 and os.path.exists(mp3) and os.path.getsize(mp3) > 0:
+            break
+        mp3 = None
+        time.sleep(1.5 * (attempt + 1))
+    if not mp3:
         return "failed"
     ok = phrase_cache.put(mp3, text, voice, rate)
     try:

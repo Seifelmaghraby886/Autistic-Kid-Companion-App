@@ -171,6 +171,15 @@ class PhotoEmotionTestScreen(QWidget):
             from vision.emotion_predictor import EmotionPredictor
             predictor = EmotionPredictor()
             emotion, conf, probs = predictor.predict(face_crop)
+            if emotion == "unavailable":
+                # No model / inference failed: say so. Never show a guess.
+                self._result_lbl.setText("Not available")
+                self._conf_lbl.setText("")
+                for bar in self._bars.values():
+                    bar.set_value(0.0)
+                self._wanees_says.setText(
+                    "The emotion model is not loaded, so I can't analyse this photo.")
+                return
 
             # Show
             color = get_emotion_color(emotion)
@@ -183,7 +192,8 @@ class PhotoEmotionTestScreen(QWidget):
             }
             self._result_lbl.setText(labels.get(emotion, emotion.title()))
             self._result_lbl.setStyleSheet(f"font-size: 18px; font-weight: 700; color: {color};")
-            self._conf_lbl.setText(f"Confidence: {conf*100:.1f}%")
+            self._conf_lbl.setText(f"Model confidence: {conf*100:.1f}%  ·  an estimate, "
+                                   f"not a fact about how the person feels")
             self._wanees_face.set_expression(emotion)
 
             bar_map = {"happy": "happy", "joy": "happy", "neutral": "calm",
@@ -196,9 +206,9 @@ class PhotoEmotionTestScreen(QWidget):
 
             lang = self._child_data.get("language", "en")
             msgs = {
-                "en": f"I can see this face looks {labels.get(emotion, emotion)}! That's okay — all feelings are valid. 💙",
-                "ar": f"شايف إن الوش ده بيبان {labels.get(emotion, emotion)}! كل الإحساسات طبيعية. 💙",
-                "de": f"Ich sehe, dieses Gesicht sieht {labels.get(emotion, emotion)} aus! Alle Gefühle sind okay. 💙",
+                "en": f"This face might look {labels.get(emotion, emotion)} — I am only guessing. A face does not always show a feeling. 💙",
+                "ar": f"الوش ده ممكن يكون {labels.get(emotion, emotion)} — أنا بخمّن بس. الوش مش دايماً بيبيّن الإحساس. 💙",
+                "de": f"Dieses Gesicht sieht vielleicht {labels.get(emotion, emotion)} aus — ich rate nur. 💙",
             }
             self._wanees_says.setText(msgs.get(lang, msgs["en"]))
 

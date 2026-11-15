@@ -420,6 +420,11 @@ class STTWorker(QObject):
                     "تحب نتكلم في ايه عايز تعمل ايه ايه رأيك"
                 )
 
+            elif lang_short == "en":
+                # teaches Whisper the robot's name and the words children use
+                initial_prompt = ("Wanees, open games. Wanees, open the calm zone. "
+                                  "I want to play. I am sad. I am hungry. Stop. Go back.")
+
             segments, info = model.transcribe(
                 audio_path,
                 language=lang_short,

@@ -83,6 +83,7 @@ class RobotFace(QWidget):
         self._blink_dir = 0
         self._next_blink = random.uniform(3.0, 6.0)
         self._look = None           # (gx, gy) override, e.g. toward the child
+        self._corner = 0            # rounded corners when used as a small tile
         self._level = "normal"
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
@@ -179,6 +180,10 @@ class RobotFace(QWidget):
         grad = QLinearGradient(0, 0, 0, h)
         grad.setColorAt(0, BG_TOP)
         grad.setColorAt(1, BG_BOTTOM)
+        if self._corner:
+            clip = QPainterPath()
+            clip.addRoundedRect(QRectF(0, 0, w, h), self._corner, self._corner)
+            p.setClipPath(clip)
         p.fillRect(self.rect(), QBrush(grad))
 
         u = min(w / 16.0, h / 9.5)            # one face unit
@@ -284,3 +289,21 @@ class RobotFace(QWidget):
                 p.setBrush(col)
                 p.drawEllipse(QPointF(cx + u * (5.2 + i * 0.75), cy - u * (3.2 + i * 0.25)),
                               u * 0.22, u * 0.22)
+
+
+class CompactRobotFace(RobotFace):
+    """The same face as a small fixed-size tile for the tool screens
+    (replaces the older holographic head so Wanees looks the same everywhere).
+    Signature-compatible with the previous widget: CompactRobotFace(size=140)."""
+
+    def __init__(self, size=180, parent=None):
+        try:
+            from ui.styles import reduce_motion
+            level = "low" if reduce_motion() else "normal"
+        except Exception:
+            level = "normal"
+        super().__init__(parent, animation_level=level)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setMinimumSize(0, 0)
+        self.setFixedSize(int(size * 1.45), int(size))
+        self._corner = max(10, int(size * 0.16))

@@ -127,6 +127,11 @@ class AudioManager:
         duck = DUCK_FACTOR if self._speaking else 1.0
         return self.master() * self._level("music_volume", 0.35) * self._ambient_gain * duck
 
+    def ambient_allowed(self) -> bool:
+        """False when a parent switched music off, in quiet mode, or at volume 0."""
+        return (not self._quiet and bool(self._prefs.get("music_enabled", True))
+                and self.master() > 0 and self._level("music_volume", 0.35) > 0)
+
     def sfx_volume(self) -> float:
         if self._quiet or not self._prefs.get("sfx_enabled", True):
             return 0.0

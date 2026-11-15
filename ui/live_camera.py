@@ -40,7 +40,8 @@ class CameraWorker(QObject):
         except Exception as e:
             self.error.emit(f"Model error: {e}")
 
-        self._cap = cv2.VideoCapture(self._camera_id)
+        from vision.camera import open_camera     # DirectShow on Windows, V4L2 on the Pi
+        self._cap = open_camera(self._camera_id)
         if not self._cap.isOpened():
             self.error.emit("Camera not accessible")
             return
@@ -77,11 +78,13 @@ class CameraWorker(QObject):
                         face_crop = frame[y:y + h, x:x + w]
                         try:
                             emotion, conf, probs = self._predictor.predict(face_crop)
+                            if emotion == "unavailable":
+                                raise RuntimeError("no emotion model")
                             smoothed = smoother.update(emotion, conf)
                             if smoothed:
                                 self.emotion_detected.emit(smoothed, conf, probs)
                             # Label on frame
-                            label = f"{emotion} {conf*100:.0f}%"
+                            label = f"maybe {emotion} {conf*100:.0f}%"   # an estimate
                             cv2.putText(frame, label, (x, y - 10),
                                         cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                                         (56, 184, 176), 2)

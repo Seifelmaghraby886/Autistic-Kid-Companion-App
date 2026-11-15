@@ -138,6 +138,8 @@ class EmotionMonitor(QObject):
                     crop = frame[max(0, y):y + h, max(0, x):x + w]
                     if crop.size > 0:
                         emotion, conf, _ = predictor.predict(crop)
+                        if emotion == "unavailable":
+                            continue
                         settled = smoother.update(emotion, conf)
                         if settled and settled != self._last_emotion:
                             self._last_emotion = settled

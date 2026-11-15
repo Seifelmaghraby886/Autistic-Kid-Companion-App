@@ -293,6 +293,41 @@ class OtherScreenTests(unittest.TestCase):
         q._choose("break")
         self.assertEqual(chosen, ["break"]); self.assertFalse(q.is_open())
 
+    def test_calm_zone_activities_are_real_and_stoppable(self):
+        from audio.audio_manager import get_audio
+        from core.interaction import InteractionController
+        from core.robot_state import get_state_machine
+        from tests.test_core import FakeEngine
+        from ui.calm_zone import CalmZoneScreen
+        SPOKEN.clear()
+        s = CalmZoneScreen(self.cid)
+        eng = FakeEngine()
+        s.set_interaction(InteractionController(self.cid, eng))
+        s._on_activity("breathing")
+        self.assertTrue(any("Breathe" in x for x in SPOKEN))
+        s._on_activity("counting")
+        self.assertTrue(s._count_timer.isActive())
+        s._count_n = 9; s._count_step(); s._count_step()
+        self.assertFalse(s._count_timer.isActive())            # ends at ten
+        if get_audio().ensure_ready():
+            s._toggle_sound("rain")
+            self.assertEqual(s._sound_key, "rain")
+            for _ in range(60):                                 # buffer is rendered in a thread
+                if get_audio().ambient_busy():
+                    break
+                QTest.qWait(100)
+            self.assertTrue(get_audio().ambient_busy())
+            s.stop_sounds(); QTest.qWait(500)
+            self.assertFalse(get_audio().ambient_busy())        # stops immediately
+            db.update_robot_prefs(self.cid, music_enabled=False)
+            get_audio().load_prefs(self.cid)
+            s._toggle_sound("ocean"); QTest.qWait(300)
+            self.assertIsNone(s._sound_key)                     # parent switched music off
+            get_audio().load_prefs(None)
+        s._on_help("quiet")                                     # "I need quiet"
+        self.assertTrue(get_state_machine().is_quiet())
+        self.assertTrue(eng.spoken[-1][2])                      # acknowledged, essential
+
     def test_picture_board(self):
         from ui.communication_board import CommunicationBoardScreen
         b = CommunicationBoardScreen(self.cid)

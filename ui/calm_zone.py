@@ -102,6 +102,11 @@ class CalmZoneScreen(QWidget):
         self._child_id = child_id
         self._child_data = db.get_child(child_id) or {}
         self._auto_start = auto_start
+        self._interaction = None        # central interaction controller (set by main)
+        self._sound_key = None          # soundscape currently playing
+        self._count_timer = QTimer(self)
+        self._count_timer.timeout.connect(self._count_step)
+        self._count_n = 0
         self.setStyleSheet(MAIN_STYLE)
         self._build_ui()
         if auto_start:
@@ -263,6 +268,34 @@ class CalmZoneScreen(QWidget):
             tiles_grid.addWidget(tile)
         tiles_grid.addStretch()
         al.addLayout(tiles_grid)
+
+        # Calm sounds — every child calms differently, so there is a choice,
+        # the level follows the parent's volume settings, and one tap on
+        # "sound off" stops it immediately.
+        sounds_row = QHBoxLayout()
+        sounds_row.setSpacing(10)
+        self._sound_btns = {}
+        sound_names = {
+            "ocean": ("🌊", {"en": "Waves", "ar": "موج", "de": "Wellen"}),
+            "rain": ("🌧️", {"en": "Rain", "ar": "مطر", "de": "Regen"}),
+            "ambient": ("🎵", {"en": "Soft tones", "ar": "نغمات هادية", "de": "Sanfte Töne"}),
+            "brown_noise": ("🌫️", {"en": "Deep hum", "ar": "صوت عميق", "de": "Tiefes Rauschen"}),
+        }
+        for skey, (sicon, slabels) in sound_names.items():
+            sb = QPushButton(f"{sicon}  {slabels.get(lang, slabels['en'])}")
+            sb.setCheckable(True)
+            sb.setMinimumHeight(52)
+            sb.setStyleSheet(self._sound_css())
+            sb.clicked.connect(lambda checked, k=skey: self._toggle_sound(k))
+            sounds_row.addWidget(sb)
+            self._sound_btns[skey] = sb
+        off_labels = {"en": "Sound off", "ar": "اقفل الصوت", "de": "Ton aus"}
+        off_btn = QPushButton("🔇  " + off_labels.get(lang, off_labels["en"]))
+        off_btn.setMinimumHeight(52)
+        off_btn.setStyleSheet(self._sound_css())
+        off_btn.clicked.connect(self.stop_sounds)
+        sounds_row.addWidget(off_btn)
+        al.addLayout(sounds_row)
         right.addWidget(act_card)
 
         # Quick help buttons (non-verbal)
@@ -357,8 +390,77 @@ class CalmZoneScreen(QWidget):
         }
         return helps_map.get(lang, helps_map["en"])
 
+    # ── services ─────────────────────────────────────────────────────
+    def set_interaction(self, interaction):
+        """Connect the quick-help buttons to the robot's central interaction
+        system (quiet mode, stop, calling a grown-up)."""
+        self._interaction = interaction
+
+    @staticmethod
+    def _sound_css():
+        return f"""
+            QPushButton {{
+                background: rgba(56,184,176,0.10); color: {COLORS['text']};
+                border: 1.5px solid rgba(56,184,176,0.3); border-radius: 14px;
+                padding: 8px 14px; font-size: 14px; font-weight: 600;
+            }}
+            QPushButton:checked {{ background: rgba(56,184,176,0.35);
+                                   border: 2px solid {COLORS['teal']}; }}
+        """
+
+    def _say(self, text, essential=False):
+        try:
+            from speech.tts_engine import speak
+            speak(text, self._child_id, style="very_slow", essential=essential)
+        except Exception:
+            pass
+
+    def _toggle_sound(self, key):
+        from audio.sound_garden import play_sound
+        if self._sound_key == key:
+            self.stop_sounds()
+            return
+        self.stop_sounds()
+        started = play_sound(key, 0.5, loop=True)
+        # the audio manager refuses when a parent switched music off / quiet mode
+        self._sound_key = key if started else None
+        for k, b in self._sound_btns.items():
+            b.setChecked(k == self._sound_key)
+
+    def stop_sounds(self):
+        """Stop the soundscape immediately."""
+        try:
+            from audio.sound_garden import stop_sound
+            stop_sound()
+        except Exception:
+            pass
+        self._sound_key = None
+        for b in getattr(self, "_sound_btns", {}).values():
+            b.setChecked(False)
+
+    # ── calming activities (each tile really does something) ────────
     def _on_activity(self, key):
         self.activity_started.emit(key)
+        lang = self._child_data.get("language", "en")
+        self._count_timer.stop()
+        if key == "breathing":
+            self._breathing.set_speed(0.010)
+            line = {"en": "Breathe in slowly… and breathe out.",
+                    "ar": "خد نفس بالراحة… وطلّعه بالراحة.",
+                    "de": "Atme langsam ein… und wieder aus."}
+            self._comfort_msg.setText(line.get(lang, line["en"]))
+            self._wanees_face.set_expression("calm")
+            self._say(line.get(lang, line["en"]))
+        elif key == "counting":
+            line = {"en": "Let's count slowly to ten.", "ar": "يلا نعدّ بالراحة لحد عشرة.",
+                    "de": "Wir zählen langsam bis zehn."}
+            self._comfort_msg.setText(line.get(lang, line["en"]))
+            self._say(line.get(lang, line["en"]))
+            self._count_n = 0
+            self._count_timer.start(2200)          # one calm number at a time
+        elif key == "music":
+            self._toggle_sound("ambient")
+        # "story" is opened by the main window (it listens to activity_started)
         db.log_emotion(self._child_id, "calm", 0.8, source="calm_zone",
                        action=f"started_{key}")
         # Intelligence bus: calming counts — one star, and the session
@@ -370,19 +472,52 @@ class CalmZoneScreen(QWidget):
         except Exception:
             pass
 
+    def _count_step(self):
+        self._count_n += 1
+        if self._count_n > 10:
+            self._count_timer.stop()
+            lang = self._child_data.get("language", "en")
+            done = {"en": "Ten. Well done. 💙", "ar": "عشرة. برافو. 💙", "de": "Zehn. Gut gemacht. 💙"}
+            self._comfort_msg.setText(done.get(lang, done["en"]))
+            return
+        self._comfort_msg.setText(str(self._count_n))
+        self._comfort_msg.setStyleSheet(
+            f"font-size: 44px; font-weight: 800; color: {COLORS['teal_deep']}; padding: 8px;")
+
     def _on_help(self, action):
         lang = self._child_data.get("language", "en")
+        # These are the child's own messages: route them through the central
+        # interaction system so they are spoken, logged for the parent and
+        # actually change what the robot does.
+        card = {"hug": "hug", "quiet": "too_loud", "water": "water",
+                "stop": "stop", "parent": "parent"}.get(action)
+        if card and self._interaction is not None:
+            if action in ("quiet", "stop"):
+                self._count_timer.stop()
+                self.stop_sounds()
+            result = self._interaction.select(card)
+            if result is not None:
+                self._comfort_msg.setStyleSheet(
+                    f"font-size: 15px; font-weight: 600; color: {COLORS['teal_deep']}; padding: 8px;")
+                self._comfort_msg.setText(result.reply)
+            return
+        if action == "breathing":
+            self._on_activity("breathing")
+            return
         messages = {
-            "breathing": {"en": "Let's breathe together.", "ar": "خلينا نتنفس سوا.", "de": "Lass uns zusammen atmen."},
             "hug":       {"en": "I'm sending you a virtual hug! 🤗", "ar": "بعتلك حضن افتراضي! 🤗", "de": "Ich schicke dir eine virtuelle Umarmung! 🤗"},
             "quiet":     {"en": "Shhh. Nice and quiet. 🤫", "ar": "هادي وهادي. 🤫", "de": "Ruhig und leise. 🤫"},
             "water":     {"en": "Please get some water. 💧", "ar": "اشرب ماية. 💧", "de": "Bitte hol Wasser. 💧"},
-            "stop":      {"en": "I'm stopping now. Take your time.", "ar": "هأوقف دلوقتي. خد وقتك.", "de": "Ich halte jetzt an. Nimm dir Zeit."},
-            "parent":    {"en": "Let's call mom or dad.", "ar": "خلينا نندي ماما أو بابا.", "de": "Lass uns Mama oder Papa rufen."},
+            "stop":      {"en": "I'm stopping now. Take your time.", "ar": "هوقف دلوقتي. خد وقتك.", "de": "Ich halte jetzt an. Nimm dir Zeit."},
+            "parent":    {"en": "Let's call mom or dad.", "ar": "خلينا ننادي ماما أو بابا.", "de": "Lass uns Mama oder Papa rufen."},
         }
         msg = messages.get(action, {}).get(lang, messages.get(action, {}).get("en", ""))
         if msg:
+            if action in ("quiet", "stop"):
+                self._count_timer.stop()
+                self.stop_sounds()
             self._comfort_msg.setText(msg)
+            self._say(msg, essential=True)
             db.log_emotion(self._child_id, "calm", 0.7, source="calm_zone",
                            action=f"help_{action}")
 

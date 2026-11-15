@@ -425,6 +425,13 @@ class LanguageAndSafetyTests(unittest.TestCase):
         self.assertEqual(route("يا ونيس افتح الألعاب؟"), ("navigate", "games"))
         self.assertEqual(route("I like to play with my dog")[0], "talk")
         self.assertEqual(route("stop"), ("command", "stop"))
+        self.assertEqual(route("Wani's, open the calm zone please")[1], "calm")   # STT spelling
+
+    def test_a_refusal_never_opens_the_thing_refused(self):
+        from core.intent_router import route
+        for text in ("أنا زعلان النهارده ومش عايز أتكلم", "مش عايز ألعب",
+                     "I don't want to play games", "Wanees I do not want music", "لا مش عايز الألعاب"):
+            self.assertEqual(route(text)[0], "talk", text)
 
     def test_local_companion_answers_in_egyptian_arabic(self):
         from ai.local_companion import reply

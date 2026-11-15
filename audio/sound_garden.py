@@ -165,6 +165,12 @@ def play_sound(key, volume=0.5, loop=True):
         return False
 
     stop_sound()
+    try:
+        from audio.audio_manager import get_audio
+        if not get_audio().ambient_allowed():
+            return False            # music is off / quiet mode — nothing starts
+    except Exception:
+        pass
     _stop_flag.clear()
 
     pg = _ensure_pygame()
@@ -178,7 +184,7 @@ def play_sound(key, volume=0.5, loop=True):
         try:
             from audio.audio_manager import get_audio
             mgr = get_audio()
-            audio = gen_fn(10, volume).astype(np.float32)
+            audio = gen_fn(10, 0.5).astype(np.float32)   # fixed render level
             # Fade both ends so the loop point is inaudible (no click / jump).
             fade = int(SAMPLE_RATE * 0.4)
             ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)[:, None]
@@ -186,7 +192,10 @@ def play_sound(key, volume=0.5, loop=True):
             audio[-fade:] *= ramp[::-1]
             sound = pg.sndarray.make_sound(np.ascontiguousarray(audio.astype(np.int16)))
             # Level, mute and ducking-under-speech are the manager's job.
-            if not mgr.play_ambient(sound, gain=1.0, loops=-1 if loop else 0):
+            # the caller's volume is a live gain on the channel, so a volume
+            # slider never has to restart (and re-render) the sound
+            if not mgr.play_ambient(sound, gain=min(1.0, volume * 2.0),
+                                    loops=-1 if loop else 0):
                 return                         # music is off / quiet mode
             while mgr.ambient_busy() and not _stop_flag.is_set():
                 time.sleep(0.1)

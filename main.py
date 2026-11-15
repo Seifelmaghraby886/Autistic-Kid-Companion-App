@@ -778,6 +778,9 @@ class WaneesMainWindow(QMainWindow):
             from ui.calm_zone import CalmZoneScreen
             screen = CalmZoneScreen(self._child_id, auto_start=auto_start)
             screen.go_back.connect(self._show_shell)
+            screen.set_interaction(self._interaction)
+            screen.activity_started.connect(
+                lambda key: self._navigate("bedtime") if key == "story" else None)
             return screen
         self._safe_navigate(make)
 
@@ -1030,7 +1033,9 @@ class WaneesMainWindow(QMainWindow):
                 if cls in ("WaneesShell", "DashboardScreen"):
                     self._conversation.detach_tool()
                     self._conversation.resume_listening()
-                elif cls in ("TalkScreen",):
+                elif cls in ("TalkScreen",) or cls in self._PARENT_SCREENS:
+                    # Talk owns the mic itself; on the grown-up screens the
+                    # robot must not be listening at all.
                     self._conversation.detach_tool()
                     self._conversation.pause_listening()
                 else:

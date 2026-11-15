@@ -44,8 +44,15 @@ def normalize(text: str) -> str:
 # ── Vocabularies ──────────────────────────────────────────────────────
 # Spellings STT engines produce for "Wanees" / "ونيس" (Arabic is normalised first).
 WAKE_WORDS = ["wanees", "wanis", "wanes", "waneese", "wanice", "wannis", "wanies",
+              "wani s", "wani", "wanee", "wanese", "wanness", "one ease",
               "ونيس", "يا ونيس", "وانيس", "ونس", "ونيسي"]
-_STRIP_TOKENS = set(WAKE_WORDS) | {"os", "يا"}
+_STRIP_TOKENS = set(WAKE_WORDS) | {"os", "يا", "s"}
+
+# A refusal is never a request: "مش عايز أتكلم" / "I don't want to play" must
+# not open the very thing the child just said no to.
+NEGATIONS = ["مش", "ومش", "بس مش", "ولا", "مش عايز", "مش عايزه", "مش عاوز", "لا", "لأ", "ما", "بلاش",
+             "not", "no", "don t", "dont", "do not", "never", "won t", "can t",
+             "nicht", "kein", "keine", "nein"]
 
 OPEN_VERBS = [
     "open", "show", "show me", "go to", "go", "start", "launch", "take me to",
@@ -174,6 +181,8 @@ def detect_navigation(text: str):
         return None
     has_wake = _has_phrase(norm, WAKE_WORDS)
     body = _strip_wake(norm) if has_wake else norm
+    if _has_phrase(body, [normalize(n) for n in NEGATIONS]):
+        return None
     if not (has_wake or _has_phrase(body, OPEN_VERBS)):
         return None
     for dest in _PRIORITY:
