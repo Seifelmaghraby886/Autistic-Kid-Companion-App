@@ -22,8 +22,8 @@ from core.provider_control import all_states, set_enabled, set_api_key
 
 # (provider key, display name, config key holding its API key — or None if keyless)
 _AI = [
-    ("ai_groq",        "Groq · Llama 3.3 70B",  "groq_api_key"),
-    ("ai_cerebras",    "Cerebras · Llama 3.3",  "cerebras_api_key"),
+    ("ai_groq",        "Groq · fast, free tier", "groq_api_key"),
+    ("ai_cerebras",    "Cerebras",              "cerebras_api_key"),
     ("ai_gemini",      "Google Gemini",         "gemini_api_key"),
     ("ai_openrouter",  "OpenRouter",            "openrouter_api_key"),
     ("ai_anthropic",   "Anthropic · Claude",    "anthropic_api_key"),
@@ -60,7 +60,10 @@ class ProviderCenterScreen(QWidget):
     def _load_cfg():
         try:
             path = Path(__file__).parent.parent / "config" / "app_config.json"
-            return json.loads(path.read_text(encoding="utf-8"))
+            # Keys live in .env, not in the JSON: without this merge every
+            # saved key looked missing on this screen.
+            from core.secrets import merge_secrets
+            return merge_secrets(json.loads(path.read_text(encoding="utf-8")))
         except Exception:
             return {}
 
@@ -171,10 +174,11 @@ class ProviderCenterScreen(QWidget):
     def _mini_btn_style(primary=False):
         if primary:
             return ("QPushButton { background: #00BFA8; color: white; border: none;"
-                    " border-radius: 10px; font-size: 12px; font-weight: 700; }"
+                    " padding: 0px; min-width: 0px; border-radius: 10px; font-size: 12px; font-weight: 700; }"
                     "QPushButton:hover { background: #00D9A0; }")
         return ("QPushButton { background: rgba(122,140,170,0.16); color: #5A6F8A;"
                 " border: 1px solid rgba(122,140,170,0.40); border-radius: 10px;"
+                " padding: 0px; min-width: 0px;"
                 " font-size: 11px; font-weight: 700; }"
                 "QPushButton:checked { background: rgba(0,191,168,0.22); color: #1A7FA8; }"
                 "QPushButton:hover { background: rgba(122,140,170,0.30); }")
@@ -210,9 +214,11 @@ class ProviderCenterScreen(QWidget):
         if cfg_key:
             kr = QHBoxLayout()
             kr.setSpacing(8)
-            field = QLineEdit(self._cfg.get(cfg_key) or "")
+            # A saved key is never put back on screen; the box is only for
+            # typing a new one.
+            field = QLineEdit()
             field.setEchoMode(QLineEdit.EchoMode.Password)
-            field.setPlaceholderText(f"paste your {cfg_key} here…")
+            field.setPlaceholderText(self._placeholder(cfg_key, has_key))
 
             eye = QPushButton("show")
             eye.setCheckable(True)
@@ -243,12 +249,22 @@ class ProviderCenterScreen(QWidget):
                           else QLineEdit.EchoMode.Password)
         button.setText("hide" if shown else "show")
 
+    @staticmethod
+    def _placeholder(cfg_key, has_key):
+        return ("A key is saved. Paste a new one here to replace it."
+                if has_key else f"paste your {cfg_key} here…")
+
     def _save_key(self, cfg_key, field, chip):
         value = field.text().strip()
+        if not value:
+            # An empty box must never erase a saved key.
+            return
         set_api_key(cfg_key, value)
         self._cfg[cfg_key] = value
-        chip.setText("key set" if value else "needs key")
-        chip.setStyleSheet(self._chip_style(bool(value)))
+        field.clear()
+        field.setPlaceholderText(self._placeholder(cfg_key, True))
+        chip.setText("key set")
+        chip.setStyleSheet(self._chip_style(True))
         print(f"[WANEES-OS] saved {cfg_key} ({len(value)} chars)", flush=True)
 
     def _on_toggle(self, key, value):

@@ -245,6 +245,28 @@ class OtherScreenTests(unittest.TestCase):
         _reset_robot()
         self.cid = make_child("en")
 
+    def test_provider_screen_shows_saved_keys_and_never_erases_one(self):
+        import tempfile, os
+        from core import secrets
+        from pathlib import Path
+        real = secrets.ENV_PATH
+        secrets.ENV_PATH = Path(tempfile.mkdtemp()) / ".env"
+        secrets.ENV_PATH.write_text("groq_api_key=test-key-123\n", encoding="utf-8")
+        try:
+            from ui.provider_center import ProviderCenterScreen
+            s = ProviderCenterScreen(self.cid)
+            self.assertTrue(s._cfg.get("groq_api_key"))             # seen as saved
+            from PySide6.QtWidgets import QLabel, QLineEdit
+            chips = [w.text() for w in s.findChildren(QLabel)]
+            self.assertIn("key set", chips)
+            fields = s.findChildren(QLineEdit)
+            self.assertTrue(all(f.text() == "" for f in fields))    # secrets never shown
+            groq = next(f for f in fields if "saved" in f.placeholderText())
+            groq.returnPressed.emit()                               # Enter on an empty box
+            self.assertEqual(secrets.read_secrets().get("groq_api_key"), "test-key-123")
+        finally:
+            secrets.ENV_PATH = real
+
     def test_schedule_persists_and_announces(self):
         from ui.visual_schedule import VisualScheduleScreen
         SPOKEN.clear()

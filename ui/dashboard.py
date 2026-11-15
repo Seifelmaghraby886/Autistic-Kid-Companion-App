@@ -652,6 +652,8 @@ class DashboardScreen(QWidget):
         try:
             with open("config/app_config.json") as f:
                 cfg = json.load(f)
+                from core.secrets import merge_secrets
+                merge_secrets(cfg)      # API keys live in .env
             has_key = bool(cfg.get("gemini_api_key", "").strip())
             if has_key:
                 self._status_widget.update_status("api", True, "Key configured")

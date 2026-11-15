@@ -32,6 +32,8 @@ class InsightWorker(QObject):
             cfg_path = Path(__file__).parent.parent / "config" / "app_config.json"
             with open(cfg_path) as f:
                 cfg = json.load(f)
+                from core.secrets import merge_secrets
+                merge_secrets(cfg)      # API keys live in .env
             api_key = cfg.get("gemini_api_key", "").strip()
             model_name = cfg.get("gemini_model", "gemini-2.0-flash")
 

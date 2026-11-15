@@ -46,6 +46,8 @@ class CoachWorker(QObject):
             cfg_path = Path(__file__).parent.parent / "config" / "app_config.json"
             with open(cfg_path) as f:
                 cfg = json.load(f)
+                from core.secrets import merge_secrets
+                merge_secrets(cfg)      # API keys live in .env
 
             child = db.get_child(self._child_id) or {}
             lang = child.get("language", "en")
