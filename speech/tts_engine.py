@@ -68,6 +68,51 @@ TTS_STYLE_RATE = {
     "normal":    "+0%",
 }
 
+# ── Mood ────────────────────────────────────────────────────────────────
+# Every spoken line can carry a mood taken from the face expression that goes
+# with it. The free neural voice has no acting styles, so a mood becomes a
+# small change of speed and pitch; fixed phrases can also have a fully acted
+# take recorded once with ElevenLabs (see cache_expressive()).
+MOOD_PROSODY = {             # mood: (speed change in % points, pitch)
+    "excited": (12, "+16Hz"),
+    "happy":   (6,  "+8Hz"),
+    "calm":    (0,  "+0Hz"),
+    "comfort": (-5, "-6Hz"),
+}
+_EXPRESSION_MOOD = {
+    "excited": "excited", "proud": "excited", "celebrate": "excited",
+    "happy": "happy", "surprised": "happy", "love": "happy",
+    "calm": "calm", "sleepy": "calm", "neutral": "calm",
+    "listening": "calm", "thinking": "calm",
+    "comfort": "comfort", "sad": "comfort", "worried": "comfort",
+}
+# Audio tags understood by ElevenLabs' v3 model.
+ELEVEN_MOOD_TAG = {
+    "excited": "[excited]",
+    "happy":   "[cheerfully]",
+    "calm":    "[calm]",
+    "comfort": "[gently]",
+}
+EXPRESSIVE_MODEL = "eleven_v3"
+
+
+def mood_for(expression: str) -> str:
+    """Voice mood for a face expression ('calm' when unknown)."""
+    return _EXPRESSION_MOOD.get((expression or "").strip().lower(), "calm")
+
+
+def _shift_rate(rate: str, delta: int) -> str:
+    try:
+        value = int(rate.replace("%", "")) + delta
+    except ValueError:
+        return rate
+    return f"{value:+d}%"
+
+
+def _expressive_voice_key(cfg) -> str:
+    return "expr:" + ((cfg.get("elevenlabs_voice_id") or "").strip() or "default")
+
+
 _tts_lock = threading.Lock()
 _pygame_initialized = False
 _finish_callbacks = []
@@ -143,11 +188,14 @@ def _voice_matches_lang(voice_name: str, lang: str) -> bool:
 
 
 def speak(text: str, child_id: int = None, style: str = "soft", blocking: bool = False,
-          force_lang: str = None, essential: bool = False):
+          force_lang: str = None, essential: bool = False, mood: str = None):
     """Speak text aloud. Auto-picks voice from text language.
 
     essential=True marks speech that must be heard even in quiet mode — the
     child's own AAC message, which is their voice.
+
+    mood ("excited", "happy", "calm", "comfort") colours the voice. It is
+    ignored when the parent chose slow speech or switched the lively voice off.
     """
     if not text or not text.strip():
         return
@@ -189,8 +237,10 @@ def speak(text: str, child_id: int = None, style: str = "soft", blocking: bool =
             stored_voice = voice_settings.get("voice_name")
             if stored_voice and _voice_matches_lang(stored_voice, lang):
                 voice_name = stored_voice
+            # the child's usual style replaces the default only: a screen that
+            # asks for very slow speech (Calm Zone, bedtime story) must get it
             stored_style = voice_settings.get("voice_style")
-            if stored_style:
+            if stored_style and style == "soft":
                 style = stored_style
         except Exception:
             pass
@@ -202,13 +252,29 @@ def speak(text: str, child_id: int = None, style: str = "soft", blocking: bool =
         pass
     rate = TTS_STYLE_RATE.get(style, "-15%")
 
+    lively = True
+    try:
+        if child_id:
+            lively = bool(db.get_robot_prefs(child_id).get("expressive_voice", True))
+    except Exception:
+        pass
+    # acted takes and mood both give way to the parent's sensory choices
+    acted = lively and style != "very_slow"
+    if not acted or mood not in MOOD_PROSODY:
+        mood = None
+    pitch = "+0Hz"
+    if mood:
+        delta, pitch = MOOD_PROSODY[mood]
+        rate = _shift_rate(rate, delta)
+
+    args = (text, voice_name, rate, pitch, mood, acted)
     if blocking:
-        _do_speak(text, voice_name, rate)
+        _do_speak(*args)
     else:
-        threading.Thread(target=_do_speak, args=(text, voice_name, rate), daemon=True).start()
+        threading.Thread(target=_do_speak, args=args, daemon=True).start()
 
 
-def _do_speak(text, voice, rate):
+def _do_speak(text, voice, rate, pitch="+0Hz", mood=None, acted=False):
     """Generate audio with best available TTS and play with pygame."""
     if not _tts_lock.acquire(blocking=False):
         return
@@ -226,28 +292,43 @@ def _do_speak(text, voice, rate):
                 return True
         from speech import phrase_cache
 
+        # 0) An acted take of this exact phrase, recorded ahead of time with
+        #    ElevenLabs (scripts/build_expressive_voice.py). Plays from disk:
+        #    no key, no internet and no monthly allowance needed at this point.
+        if acted and cfg.get("expressive_takes", True):
+            take = phrase_cache.get(text, _expressive_voice_key(cfg), "take")
+            if take:
+                _play_with_pygame(take)
+                return
+
         # 1) Cached phrase — instant, and it is what keeps the natural
         #    Egyptian voice working with no internet at all.
         # Egyptian Arabic goes to the dedicated ar-EG neural voice first: it is
         # a true Egyptian-dialect voice, while ElevenLabs' multilingual voices
         # speak Arabic with a generic accent. "tts_preferred": "elevenlabs"
         # forces ElevenLabs for every language; "edge" never uses it.
-        egyptian_voice = voice.startswith("ar-EG")
+        # Live speech stays on the free neural voice so Wanees has ONE voice
+        # and the small ElevenLabs allowance is not spent on every reply.
+        # "tts_preferred": "elevenlabs" sends everything to ElevenLabs instead.
         eleven_on = bool(eleven_key and enabled_in(cfg, "tts_elevenlabs")
-                         and (tts_pref == "elevenlabs"
-                              or (tts_pref == "auto" and not egyptian_voice)))
+                         and tts_pref == "elevenlabs")
         cache_voice = ("eleven:" + (cfg.get("elevenlabs_voice_id") or "default")
                        if eleven_on else voice)
-        cached = phrase_cache.get(text, cache_voice, rate)
+        # the mood is part of the cache key; a plain take of the same phrase
+        # (the pre-generated offline set) is still better than waiting
+        rate_key = rate if pitch == "+0Hz" else f"{rate}{pitch}"
+        plain_rate = _shift_rate(rate, -MOOD_PROSODY[mood][0]) if mood else rate
+        cached = (phrase_cache.get(text, cache_voice, rate_key)
+                  or phrase_cache.get(text, cache_voice, plain_rate))
         if cached:
             _play_with_pygame(cached)
             return
 
-        if eleven_key and tts_pref != "edge" and enabled_in(cfg, "tts_elevenlabs"):
+        if eleven_on:
             try:
                 mp3 = _generate_elevenlabs_mp3(text, eleven_key, cfg)
                 if mp3 and os.path.exists(mp3):
-                    phrase_cache.put(mp3, text, cache_voice, rate)
+                    phrase_cache.put(mp3, text, cache_voice, rate_key)
                     _play_with_pygame(mp3)
                     try: os.unlink(mp3)
                     except Exception: pass
@@ -260,15 +341,16 @@ def _do_speak(text, voice, rate):
             try:
                 # an edge-tts phrase cached earlier still serves when ElevenLabs
                 # is configured but unreachable
-                mp3_path = phrase_cache.get(text, voice, rate)
+                mp3_path = (phrase_cache.get(text, voice, rate_key)
+                            or phrase_cache.get(text, voice, plain_rate))
                 fresh = mp3_path is None
                 if fresh:
-                    mp3_path = _generate_edge_tts_mp3(text, voice, rate)
+                    mp3_path = _generate_edge_tts_mp3(text, voice, rate, pitch)
                 if mp3_path and os.path.exists(mp3_path):
                     if not fresh:
                         _play_with_pygame(mp3_path)
                         return
-                    phrase_cache.put(mp3_path, text, voice, rate)
+                    phrase_cache.put(mp3_path, text, voice, rate_key)
                     _play_with_pygame(mp3_path)
                     try: os.unlink(mp3_path)
                     except Exception: pass
@@ -317,6 +399,46 @@ def cache_phrase(text: str, lang: str, style: str = "soft") -> str:
     return "cached" if ok else "failed"
 
 
+def cache_expressive(text: str, mood: str, voice_id: str = None, out_path: str = None) -> str:
+    """Record one acted take of a fixed phrase with ElevenLabs (not played).
+
+    Returns "exists", "cached" or "failed: <why>". The take is stored in the
+    phrase cache under the ElevenLabs voice, so it plays later with no key
+    and no internet. With out_path the audio is written there instead (used
+    for listening samples) and the cache is left alone.
+    """
+    from speech import phrase_cache
+    text = _clean_speech_text(text)
+    if not text:
+        return "failed: empty"
+    cfg = dict(_load_tts_config())
+    key = (cfg.get("elevenlabs_api_key") or "").strip()
+    if not key:
+        return "failed: no ElevenLabs key"
+    if voice_id:
+        cfg["elevenlabs_voice_id"] = voice_id
+    cache_voice = _expressive_voice_key(cfg)
+    if not out_path and phrase_cache.get(text, cache_voice, "take"):
+        return "exists"
+    cfg["elevenlabs_model"] = cfg.get("elevenlabs_expressive_model", EXPRESSIVE_MODEL)
+    tag = ELEVEN_MOOD_TAG.get(mood, "")
+    try:
+        mp3 = _generate_elevenlabs_mp3(f"{tag} {text}".strip(), key, cfg, stability=0.5)
+    except Exception as e:
+        return f"failed: {str(e)[:160]}"
+    try:
+        if out_path:
+            import shutil
+            shutil.copyfile(mp3, out_path)
+            return "cached"
+        return "cached" if phrase_cache.put(mp3, text, cache_voice, "take") else "failed: too long"
+    finally:
+        try:
+            os.unlink(mp3)
+        except OSError:
+            pass
+
+
 def _load_tts_config():
     try:
         import json
@@ -329,7 +451,7 @@ def _load_tts_config():
         return {}
 
 
-def _generate_elevenlabs_mp3(text, api_key, cfg):
+def _generate_elevenlabs_mp3(text, api_key, cfg, stability=0.55):
     """ElevenLabs TTS — premium quality Arabic via Multilingual v2 model."""
     import requests, tempfile
     voice_id = cfg.get("elevenlabs_voice_id", "").strip()
@@ -348,7 +470,7 @@ def _generate_elevenlabs_mp3(text, api_key, cfg):
             "text": text,
             "model_id": model_id,
             "voice_settings": {
-                "stability": 0.55,
+                "stability": stability,
                 "similarity_boost": 0.85,
                 "style": 0.40,
                 "use_speaker_boost": True,
@@ -364,7 +486,7 @@ def _generate_elevenlabs_mp3(text, api_key, cfg):
     return tmp.name
 
 
-def _generate_edge_tts_mp3(text, voice, rate) -> str:
+def _generate_edge_tts_mp3(text, voice, rate, pitch="+0Hz") -> str:
     """Generate mp3 with edge-tts, return file path."""
     try:
         import edge_tts
@@ -375,7 +497,7 @@ def _generate_edge_tts_mp3(text, voice, rate) -> str:
             async def gen():
                 tmp = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
                 tmp.close()
-                communicate = edge_tts.Communicate(text, voice, rate=rate)
+                communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
                 await communicate.save(tmp.name)
                 return tmp.name
 

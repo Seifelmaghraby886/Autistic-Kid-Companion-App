@@ -562,5 +562,96 @@ class LastingMemoryTests(unittest.TestCase):
         self.assertEqual(parse('{"reply":"hi","remember":["a fact"]}')["remember"], "a fact")
 
 
+class VoiceMoodTests(unittest.TestCase):
+    """Mood in the voice: speed/pitch on the free voice, acted takes from disk."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from speech import phrase_cache, tts_engine as t
+        self.t, self.pc = t, phrase_cache
+        self._saved = (phrase_cache.CACHE_DIR, t._load_tts_config, t._play_with_pygame,
+                       t._generate_edge_tts_mp3, t._generate_elevenlabs_mp3, t._do_speak)
+        phrase_cache.CACHE_DIR = Path(tempfile.mkdtemp())
+        self.cfg = {"elevenlabs_api_key": "k", "elevenlabs_voice_id": "V1"}
+        t._load_tts_config = lambda: dict(self.cfg)
+        self.played, self.made, self.eleven = [], [], []
+        t._play_with_pygame = lambda path: self.played.append(path)
+
+        def edge(text, voice, rate, pitch="+0Hz"):
+            self.made.append((text, voice, rate, pitch))
+            f = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
+            f.write(b"x" * 64); f.close()
+            return f.name
+
+        def eleven(text, key, cfg, stability=0.55):
+            self.eleven.append((text, cfg.get("elevenlabs_model"), cfg.get("elevenlabs_voice_id")))
+            f = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
+            f.write(b"y" * 64); f.close()
+            return f.name
+        t._generate_edge_tts_mp3, t._generate_elevenlabs_mp3 = edge, eleven
+
+    def tearDown(self):
+        t = self.t
+        (self.pc.CACHE_DIR, t._load_tts_config, t._play_with_pygame,
+         t._generate_edge_tts_mp3, t._generate_elevenlabs_mp3, t._do_speak) = self._saved
+
+    def test_expression_maps_to_a_mood(self):
+        t = self.t
+        self.assertEqual(t.mood_for("excited"), "excited")
+        self.assertEqual(t.mood_for("happy"), "happy")
+        self.assertEqual(t.mood_for("sad"), "comfort")
+        self.assertEqual(t.mood_for("whatever"), "calm")
+        self.assertEqual(t._shift_rate("-15%", 12), "-3%")
+        self.assertEqual(t._shift_rate("+0%", -5), "-5%")
+
+    def test_mood_changes_speed_and_pitch_and_parents_can_switch_it_off(self):
+        t = self.t
+        calls = []
+        t._do_speak = lambda *a: calls.append(a)
+        cid = make_child("en", "Moody")
+        tests.REAL_SPEAK("Well done", cid, blocking=True, essential=True, mood="excited")
+        tests.REAL_SPEAK("Well done", cid, blocking=True, essential=True)                       # no mood given
+        tests.REAL_SPEAK("Well done", cid, style="very_slow", blocking=True, essential=True, mood="excited")
+        db.update_robot_prefs(cid, expressive_voice=False)
+        tests.REAL_SPEAK("Well done", cid, blocking=True, essential=True, mood="excited")
+        rate_pitch = [(c[2], c[3], c[5]) for c in calls]
+        self.assertEqual(rate_pitch[0], ("-3%", "+16Hz", True))
+        self.assertEqual(rate_pitch[1], ("-15%", "+0Hz", True))
+        self.assertEqual(rate_pitch[2], ("-30%", "+0Hz", False))        # slow speech stays even
+        self.assertEqual(rate_pitch[3], ("-15%", "+0Hz", False))        # lively voice off
+
+    def test_live_speech_never_spends_the_elevenlabs_allowance(self):
+        t = self.t
+        t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
+        self.assertEqual(self.eleven, [])
+        self.assertEqual(self.made, [("hello there", "en-US-AndrewNeural", "-9%", "+8Hz")])
+        t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
+        self.assertEqual(len(self.made), 1)                             # second time: from disk
+
+    def test_a_plain_cached_phrase_is_used_rather_than_waiting(self):
+        t = self.t
+        t._do_speak("offline line", "ar-EG-ShakirNeural", "-15%")      # the pre-generated set
+        self.assertEqual(len(self.made), 1)
+        t._do_speak("offline line", "ar-EG-ShakirNeural", "-9%", "+8Hz", "happy", True)
+        self.assertEqual(len(self.made), 1)
+        self.assertEqual(len(self.played), 2)
+
+    def test_acted_take_is_recorded_once_and_then_plays_without_a_key(self):
+        t = self.t
+        self.assertEqual(t.cache_expressive("Amazing! You did it!", "excited"), "cached")
+        self.assertEqual(self.eleven, [("[excited] Amazing! You did it!", "eleven_v3", "V1")])
+        self.assertEqual(t.cache_expressive("Amazing! You did it!", "excited"), "exists")
+        self.cfg["elevenlabs_api_key"] = ""                              # key gone, offline
+        t._do_speak("Amazing! You did it!", "en-US-AndrewNeural", "-3%", "+16Hz", "excited", True)
+        self.assertEqual(len(self.played), 1)
+        self.assertEqual(self.made, [])                                  # the take, not a new synthesis
+        t._do_speak("Amazing! You did it!", "en-US-AndrewNeural", "-30%", "+0Hz", None, False)
+        self.assertEqual(len(self.made), 1)                              # parent's even voice wins
+        self.cfg["elevenlabs_voice_id"] = "V2"                           # another voice: no stale take
+        t._do_speak("Amazing! You did it!", "en-US-AndrewNeural", "-3%", "+16Hz", "excited", True)
+        self.assertEqual(len(self.made), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

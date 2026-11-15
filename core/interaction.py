@@ -160,8 +160,9 @@ class InteractionController(QObject):
                             essential=essential, then=then, reason="aac")
             return
         try:                                # no engine (a tool screen / tests)
-            from speech.tts_engine import speak
-            speak(text, self.child_id, style=style, essential=essential)
+            from speech.tts_engine import speak, mood_for
+            speak(text, self.child_id, style=style, essential=essential,
+                  mood=mood_for(expression))
         except Exception:
             pass
         if then:

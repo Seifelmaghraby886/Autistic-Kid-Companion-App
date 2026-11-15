@@ -128,7 +128,7 @@ upgraded its schema in place; the untouched original is in the backup.
 | `ui/aac_overlay.py` | Break / Stop / Help / Home on every activity screen |
 | `ui/parent_hub.py` | Grown-up area + live system status |
 | `ui/robot_settings.py` | Sound, privacy, sensory, AAC cards, schedule, robot body |
-| `tests/` | 68 automated tests |
+| `tests/` | 74 automated tests |
 | `scripts/prewarm_speech_cache.py`, `scripts/demo_capture.py` | Offline-voice builder; real-window journey + metrics |
 
 ### C.3 Rewritten files
@@ -254,6 +254,16 @@ spoken by the robotic system voice.
   companion notes nothing); a fact is never corrected automatically if it
   stops being true; facts are not removed by the history retention period —
   only by the parent.
+- Voice mood (added 2026-11-15): live replies stay on the free Egyptian voice,
+  coloured only by speed and pitch. Fixed phrases can have an acted ElevenLabs
+  take (`scripts/build_expressive_voice.py`), which means **two different
+  voices** unless the ElevenLabs voice chosen sounds close to the free one —
+  a consistency risk for an autistic child that a person must judge by ear.
+  "Lively voice" in **Sensory** switches all of it off; slow speech also
+  keeps the voice even. ElevenLabs is no longer used for live speech unless
+  `"tts_preferred": "elevenlabs"` (it would spend the free allowance in a day).
+- Fixed 2026-11-15: a child's stored voice style overrode every caller, so
+  Calm Zone / bedtime "very slow" speech was not slow.
 - Natural Egyptian voice needs internet for anything not cached; edge-tts is an
   unofficial service and broke once already.
 - Synthesis is slow when not cached (≈ 3.5 s per phrase on average here).
@@ -272,7 +282,7 @@ file where it was implemented, plus what was searched for and not found.
 ## F. Feature testing report
 
 **How things were tested**
-- *Auto* = `py -3.11 -m unittest discover -s tests` — 68 tests, temporary
+- *Auto* = `py -3.11 -m unittest discover -s tests` — 74 tests, temporary
   database, Qt offscreen, simulated body.
 - *Real run* = `scripts/demo_capture.py` — the real window on Windows with real
   speakers; screenshots in `docs/screenshots/`.
@@ -307,6 +317,10 @@ file where it was implemented, plus what was searched for and not found.
 | "Cloud AI off" / "don't remember" switches | Live | **PASS** | Local reply only; 0 chat rows stored |
 | Lasting facts across sessions | Live on Groq and Gemini, ar + en, **all chat history deleted** before the second session; 4 automated tests | **PASS** | Recalled pet's name, offered the favourite food, suggested known interests; moods ("sad today") were correctly not stored; Gemini hit its free rate limit once and the chain fell back to Groq |
 | Parent view of remembered facts | Automated + real-window screenshot `28_privacy_memory.png` | **PASS** | Add, delete one, forget all |
+| Voice mood (free voice) | 5 automated tests; live synthesis with raised/lowered pitch | **PARTIALLY TESTED** | Speed and pitch follow the face expression (excited +12 % / +16 Hz … comfort −5 % / −6 Hz). Files are produced; **nobody has listened to them yet** |
+| Acted ElevenLabs takes of fixed phrases | Automated (record once, replay without key, per-voice, parent switch); live: 10 sample files in 2 voices with the v3 model | **PARTIALLY TESTED** | Full set (82 phrases, 2,659 characters) **not recorded yet — waiting for a voice to be chosen**; Egyptian accent of these voices unknown |
+| ElevenLabs key | Live | **PASS** (speech only) | Restricted key: cannot list voices or read the remaining allowance |
+| Provider screen shows saved keys | Automated | **PASS** | It read the JSON instead of `.env`, showed "needs key", and an empty Save would have erased a key |
 | Groq retired-model recovery | Live (404 → model list → new model) | **PASS** | |
 | Per-child memory | Auto: AAC enters history; cache per child | **PASS** | |
 | Offline fallback | Live (all providers failing) + auto | PASS | Rule-based only |
@@ -425,7 +439,7 @@ small bounded gestures, it cannot plan a path.
 
 **Test**
 ```bat
-py -3.11 -m unittest discover -s tests            :: 68 tests, ~16 s
+py -3.11 -m unittest discover -s tests            :: 74 tests, ~16 s
 py -3.11 scripts\qa_import_sweep.py
 py -3.11 scripts\qa_screen_construction.py
 py -3.11 scripts\qa_core_engines.py

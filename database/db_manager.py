@@ -713,6 +713,7 @@ DEFAULT_ROBOT_PREFS = {
     # sensory
     "animation_level": "normal",      # off | low | normal
     "interaction_speed": "normal",    # slow | normal
+    "expressive_voice": True,         # voice follows the mood (livelier when happy)
     # privacy — a parent must switch these on; nothing listens/watches before
     "microphone_enabled": True, "hands_free_listening": True,
     "camera_enabled": True, "emotion_observation": False,

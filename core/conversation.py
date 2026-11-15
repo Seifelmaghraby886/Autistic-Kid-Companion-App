@@ -346,7 +346,7 @@ class ConversationEngine(QObject):
             "suggested_activity": "none", "comfort_mode": False,
             "parent_alert": False, "reason": reason,
         })
-        QTimer.singleShot(120, lambda: self._speak(text, style, essential))
+        QTimer.singleShot(120, lambda: self._speak(text, style, essential, expression))
 
     def note_exchange(self, said, reply):
         """Add a non-voice exchange (an AAC card) to the conversation memory so
@@ -474,10 +474,11 @@ class ConversationEngine(QObject):
 
         self.wanees_replied.emit(resp)
         self._pending_comfort = bool(resp.get("comfort_mode"))
-        self._speak(reply, resp.get("tts_style", "soft"))
+        self._speak(reply, resp.get("tts_style", "soft"),
+                    expression=resp.get("face_expression", "calm"))
 
     # ── TTS (off the UI thread) ──────────────────────────────────────
-    def _speak(self, text, style="soft", essential=False):
+    def _speak(self, text, style="soft", essential=False, expression="calm"):
         if not text:
             self._after_speech()
             return
@@ -492,7 +493,8 @@ class ConversationEngine(QObject):
             try:
                 from speech import tts_engine
                 tts_engine.speak(text, child_id=cid, style=style, blocking=True,
-                                 essential=essential)
+                                 essential=essential,
+                                 mood=tts_engine.mood_for(expression))
             except Exception as e:                  # pragma: no cover
                 _log(f"TTS error: {e}")
             self._tts_ready.emit()

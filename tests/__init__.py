@@ -25,3 +25,9 @@ def make_child(lang="ar", name="Tester", level="short_sentences"):
     parents = db.get_all_parents()
     pid = parents[0]["parent_id"] if parents else db.create_parent("Parent", "mother", "1234")
     return db.create_child(pid, name, 7, language=lang, communication_level=level)
+
+
+# test_ui replaces tts_engine.speak with a recorder for the whole run; tests
+# of the voice itself use the real function kept here.
+from speech import tts_engine as _tts_engine  # noqa: E402
+REAL_SPEAK = _tts_engine.speak

@@ -68,3 +68,4 @@ database/aria.db-shm
 
 # Wanees runtime data
 data/speech_cache/
+data/voice_samples/

@@ -306,6 +306,13 @@ class RobotSettingsScreen(QWidget):
         self._speed.setCurrentIndex(max(0, self._speed.findData(self._prefs.get("interaction_speed"))))
         self._speed.activated.connect(lambda _i: self._save(interaction_speed=self._speed.currentData()))
         form.addRow("Speaking speed", self._speed)
+        self._lively = QCheckBox("Lively voice — brighter and quicker when Wanees is happy, "
+                                 "softer when he comforts")
+        self._lively.setChecked(bool(self._prefs.get("expressive_voice", True)))
+        self._lively.toggled.connect(lambda val: self._save(expressive_voice=val))
+        form.addRow("Voice mood", self._lively)
+        form.addRow(_hint("Off: Wanees always speaks in the same even voice. "
+                          "Slow speaking speed also keeps the voice even."))
         form.addRow(_hint("There are no flashing effects anywhere in the child's interface. "
                           "Animation changes apply the next time the home screen opens."))
         return w

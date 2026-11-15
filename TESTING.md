@@ -1,4 +1,4 @@
-> **Updated for Wanees OS (Nov 2026).** The automated suite is now `py -3.11 -m unittest discover -s tests` (68 tests) and the current, honest feature-by-feature test table is section F of `docs/ENGINEERING_REPORT.md`. The checklist below is the earlier manual one and predates the new home screen.
+> **Updated for Wanees OS (Nov 2026).** The automated suite is now `py -3.11 -m unittest discover -s tests` (74 tests) and the current, honest feature-by-feature test table is section F of `docs/ENGINEERING_REPORT.md`. The checklist below is the earlier manual one and predates the new home screen.
 
 # Wanees OS — Testing Checklist
 

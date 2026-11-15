@@ -329,8 +329,8 @@ class GamesScreen(QWidget):
             if self._speaker is not None:
                 self._speaker(text, expression)
             else:
-                from speech.tts_engine import speak
-                speak(text, self._child_id)
+                from speech.tts_engine import speak, mood_for
+                speak(text, self._child_id, mood=mood_for(expression))
         except Exception:
             pass
 
@@ -490,7 +490,7 @@ class GamesScreen(QWidget):
         self._back.setText("🏠  " + _t("home", self._glang))
         self._stack.setCurrentWidget(self._done)
         self._sfx("complete")
-        QTimer.singleShot(900, self, lambda: self._say(praise, "happy"))
+        QTimer.singleShot(900, self, lambda: self._say(praise, "excited" if stars == 3 else "happy"))
         self._auto_home.start(AUTO_HOME_MS)       # the robot ends up on its face
 
     # ── navigation ───────────────────────────────────────────────────
