@@ -209,6 +209,35 @@ class RobotSettingsScreen(QWidget):
         row.addWidget(clear_mem)
         row.addStretch()
         v.addLayout(row)
+
+        # What Wanees remembers — every lasting note is visible and removable.
+        title = QLabel("What Wanees remembers about this child")
+        title.setStyleSheet("font-size: 15px; font-weight: 700;")
+        v.addWidget(title)
+        v.addWidget(_hint("Short facts Wanees noticed in conversation (a pet's name, a favourite "
+                          "food) or that you typed here. He uses them in later conversations. "
+                          "They are kept until you delete them, are stored only on the robot, "
+                          "and are sent to the AI provider as part of a conversation only while "
+                          "Cloud AI is on. Nothing is noted while \"Remember conversations\" is off."))
+        self._facts = QListWidget()
+        self._facts.setMinimumHeight(120)
+        self._facts.setMaximumHeight(190)
+        v.addWidget(self._facts)
+        frow = QHBoxLayout()
+        self._fact_edit = QLineEdit()
+        self._fact_edit.setPlaceholderText("Add something Wanees should know, e.g. \"His sister is called Mariam\"")
+        self._fact_edit.setMaxLength(db.MAX_FACT_LENGTH)
+        self._fact_edit.returnPressed.connect(self._add_fact)
+        add_fact = QPushButton("Add")
+        add_fact.clicked.connect(self._add_fact)
+        del_fact = QPushButton("Delete selected")
+        del_fact.clicked.connect(self._delete_fact)
+        frow.addWidget(self._fact_edit, 1)
+        frow.addWidget(add_fact)
+        frow.addWidget(del_fact)
+        v.addLayout(frow)
+        self._reload_facts()
+
         v.addWidget(_hint("Camera frames and microphone audio are processed on the robot and are "
                           "never saved. Speech-to-text and the natural voice use online services "
                           "when available; see the documentation for exactly what is sent."))
@@ -226,11 +255,37 @@ class RobotSettingsScreen(QWidget):
             db.clear_child_history(self.child_id)
             db.purge_old_history(self.child_id, 0)
 
+    def _reload_facts(self):
+        self._facts.clear()
+        for f in db.get_child_facts(self.child_id):
+            who = "you" if f.get("source") == "parent" else "Wanees"
+            item = QListWidgetItem(f"{f['fact']}    ({who}, {str(f.get('last_seen', ''))[:10]})")
+            item.setData(Qt.UserRole, f["fact_id"])
+            self._facts.addItem(item)
+        if not self._facts.count():
+            item = QListWidgetItem("Nothing yet.")
+            item.setFlags(Qt.NoItemFlags)
+            self._facts.addItem(item)
+
+    def _add_fact(self):
+        if db.add_child_fact(self.child_id, self._fact_edit.text(), source="parent"):
+            self._fact_edit.clear()
+            self._reload_facts()
+
+    def _delete_fact(self):
+        item = self._facts.currentItem()
+        fact_id = item.data(Qt.UserRole) if item else None
+        if fact_id is not None:
+            db.delete_child_fact(fact_id)
+            self._reload_facts()
+
     def _clear_memory(self):
         if QMessageBox.question(self, "Forget", "Erase Wanees's long-term notes about this "
                                 "child? This cannot be undone.") == QMessageBox.Yes:
             db.update_ai_memory(self.child_id, memory_summary="", last_topic="",
                                 favorite_interaction="", last_comfort_strategy="")
+            db.clear_child_facts(self.child_id)
+            self._reload_facts()
 
     # ── Sensory ──────────────────────────────────────────────────────
     def _sensory_tab(self):

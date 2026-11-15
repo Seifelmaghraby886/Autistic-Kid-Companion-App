@@ -265,7 +265,23 @@ def _m3_default_voice(conn):
                  "('en-US-JennyNeural', 'ar-EG-SalmaNeural', 'de-DE-KatjaNeural')")
 
 
-_MIGRATIONS = [_m1_rename_reply_column, _m2_robot_tables, _m3_default_voice]
+def _m4_child_facts(conn):
+    """Lasting things Wanees knows about a child (pet's name, a fear, ...)."""
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS child_facts (
+            fact_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            child_id   INTEGER NOT NULL REFERENCES children(child_id),
+            fact       TEXT NOT NULL,
+            source     TEXT DEFAULT 'wanees',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            last_seen  TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_child_facts_child ON child_facts(child_id);
+    """)
+
+
+_MIGRATIONS = [_m1_rename_reply_column, _m2_robot_tables, _m3_default_voice,
+               _m4_child_facts]
 
 
 def _run_migrations(conn):
@@ -440,7 +456,7 @@ def delete_child(child_id):
             "child_preferences", "device_settings",
             "voice_settings", "ai_memory",
             "robot_prefs", "aac_custom_cards", "aac_hidden_cards",
-            "schedule_items", "interaction_log",
+            "schedule_items", "interaction_log", "child_facts",
         ):
             conn.execute(f"DELETE FROM {tbl} WHERE child_id=?", (child_id,))
         conn.execute("DELETE FROM children WHERE child_id=?", (child_id,))
@@ -882,6 +898,95 @@ def purge_old_history(child_id, days):
     return n
 
 
+# ─── Lasting facts about a child ─────────────────────────────────────────────
+# Chat history is kept for a limited number of days and only the last few
+# exchanges are replayed to the AI. Facts are the small set of things worth
+# knowing next month: a pet's name, a favourite food, something frightening.
+# A parent can read, add and delete every one of them.
+
+MAX_CHILD_FACTS = 40
+MAX_FACT_LENGTH = 140
+
+
+def _fact_key(text):
+    """Comparison form: no punctuation/diacritics, unified Arabic letters."""
+    import re
+    t = re.sub(r"[\u064B-\u0652\u0640]", "", str(text).lower())
+    t = (t.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+          .replace("ى", "ي").replace("ة", "ه"))
+    t = re.sub(r"[^\w\s]", " ", t)
+    return " ".join(t.split())
+
+
+def get_child_facts(child_id, limit=None):
+    """Facts, most recently confirmed first."""
+    conn = get_connection()
+    sql = "SELECT * FROM child_facts WHERE child_id=? ORDER BY last_seen DESC, fact_id DESC"
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    rows = [dict(r) for r in conn.execute(sql, (child_id,))]
+    conn.close()
+    return rows
+
+
+def add_child_fact(child_id, fact, source="wanees"):
+    """Remember one fact. Returns its id, or None if it was empty.
+
+    A fact that says the same thing as a stored one only refreshes that one
+    (the longer wording wins). The list is capped: the facts Wanees noted
+    longest ago are dropped first; facts a parent typed are never dropped.
+    """
+    fact = " ".join(str(fact or "").split())[:MAX_FACT_LENGTH].strip(" .،")
+    key = _fact_key(fact)
+    if len(key) < 3:
+        return None
+    words = set(key.split())
+    now = datetime.now().isoformat()
+    conn = get_connection()
+    rows = conn.execute("SELECT fact_id, fact FROM child_facts WHERE child_id=?",
+                        (child_id,)).fetchall()
+    for r in rows:
+        # Same words (in any order), or one sentence wholly inside the other.
+        # Deliberately strict: "likes cats" and "likes cars" are two facts.
+        other_words = set(_fact_key(r["fact"]).split())
+        same = words <= other_words or other_words <= words
+        if same:
+            keep = fact if len(fact) > len(r["fact"]) else r["fact"]
+            conn.execute("UPDATE child_facts SET fact=?, last_seen=? WHERE fact_id=?",
+                         (keep, now, r["fact_id"]))
+            conn.commit()
+            conn.close()
+            return r["fact_id"]
+    cur = conn.execute(
+        "INSERT INTO child_facts (child_id, fact, source, created_at, last_seen) "
+        "VALUES (?,?,?,?,?)", (child_id, fact, source, now, now))
+    fact_id = cur.lastrowid
+    extra = len(rows) + 1 - MAX_CHILD_FACTS
+    if extra > 0:
+        conn.execute(
+            "DELETE FROM child_facts WHERE fact_id IN (SELECT fact_id FROM child_facts "
+            "WHERE child_id=? AND source!='parent' AND fact_id!=? "
+            "ORDER BY last_seen ASC, fact_id ASC LIMIT ?)", (child_id, fact_id, extra))
+    conn.commit()
+    conn.close()
+    return fact_id
+
+
+def delete_child_fact(fact_id):
+    conn = get_connection()
+    conn.execute("DELETE FROM child_facts WHERE fact_id=?", (fact_id,))
+    conn.commit()
+    conn.close()
+
+
+def clear_child_facts(child_id):
+    conn = get_connection()
+    n = conn.execute("DELETE FROM child_facts WHERE child_id=?", (child_id,)).rowcount
+    conn.commit()
+    conn.close()
+    return n
+
+
 # Every public function gets the leaked-connection guard. get_connection is
 # excluded: its caller owns the connection it returns.
 for _name, _obj in list(globals().items()):
@@ -890,7 +995,8 @@ for _name, _obj in list(globals().items()):
                               "_closes_leaked_connections",
                               "_adopt_legacy_database", "_run_migrations",
                               "_m1_rename_reply_column", "_m2_robot_tables",
-                              "_m3_default_voice")):
+                              "_m3_default_voice", "_m4_child_facts",
+                              "_fact_key")):
         globals()[_name] = _closes_leaked_connections(_obj)
 
 # Initialize on import

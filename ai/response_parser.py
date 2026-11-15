@@ -17,6 +17,7 @@ FALLBACK = {
     "comfort_mode": False,
     "parent_alert": False,
     "memory_update": "",
+    "remember": "",
     "reason": "parse_fallback"
 }
 
@@ -111,6 +112,13 @@ def parse_wanees_response(raw: str) -> dict:
     result["comfort_mode"] = bool(data.get("comfort_mode", False))
     result["parent_alert"] = bool(data.get("parent_alert", False))
     result["memory_update"] = str(data.get("memory_update", ""))[:200]
+    remember = data.get("remember", "")
+    if isinstance(remember, list):          # some models answer with a list
+        remember = remember[0] if remember else ""
+    remember = str(remember or "").strip()
+    if remember.lower() in ("none", "null", "n/a", "-", "nothing", "لا شيء", "مفيش"):
+        remember = ""
+    result["remember"] = remember[:140]
     result["reason"] = str(data.get("reason", "ok"))[:200]
 
     return result

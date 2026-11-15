@@ -272,6 +272,12 @@ class OtherScreenTests(unittest.TestCase):
         self.assertFalse(prefs["sfx_enabled"])
         self.assertTrue(prefs["music_enabled"])                 # independent switches
         self.assertGreaterEqual(len(fired), 3)
+        db.add_child_fact(self.cid, "Loves trains")              # noted by Wanees
+        s._fact_edit.setText("His sister is called Mariam"); s._add_fact()
+        s._reload_facts()
+        self.assertEqual(s._facts.count(), 2)
+        s._facts.setCurrentRow(0); s._delete_fact()
+        self.assertEqual(len(db.get_child_facts(self.cid)), 1)
         s._aac_label.setText("teddy"); s._aac_add()
         self.assertEqual(len(db.list_custom_aac_cards(self.cid)), 1)
         s._test_gesture("wiggle")                               # simulated body only

@@ -102,6 +102,7 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
                         result["reply"] = polish_to_egyptian(result.get("reply", ""))
                     except Exception:
                         pass
+                _remember_fact(child_id, result)
                 if not chat_history:
                     cache_response(cache_key, lang, result)
                 return result
@@ -142,6 +143,26 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
         return OutputSafetyFilter.check(local_reply(safe_msg, child), lang)
     except Exception:
         return OFFLINE_RESPONSES.get(lang, OFFLINE_RESPONSES["en"])
+
+
+def _remember_fact(child_id, result):
+    """Keep the lasting fact a reply reported, if the parent allows memory.
+
+    Nothing is kept from a reply that raised a parent alert: what a child
+    says in distress goes to the parent, not into the robot's notes.
+    """
+    fact = (result.get("remember") or "").strip()
+    result["remember"] = ""              # never replayed from the reply cache
+    if not fact or result.get("parent_alert"):
+        return
+    try:
+        if not db.get_robot_prefs(child_id).get("remember_conversations", True):
+            return
+        if InputSafetyFilter.is_blocked(fact):
+            return
+        db.add_child_fact(child_id, fact, source="wanees")
+    except Exception as e:
+        print(f"[memory: could not store fact: {e}]")
 
 
 # ─── Circuit breaker ────────────────────────────────────────────────────

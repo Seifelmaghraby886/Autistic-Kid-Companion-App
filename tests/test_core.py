@@ -479,5 +479,88 @@ class LanguageAndSafetyTests(unittest.TestCase):
         self.assertTrue(t.default_voice("ar").startswith("ar-EG-"))
 
 
+class LastingMemoryTests(unittest.TestCase):
+    """Facts Wanees keeps about a child across restarts."""
+
+    def _fake_cloud(self, mp, reply):
+        """Route the provider chain to a canned reply; returns an undo function."""
+        saved = (mp._load_config, mp._call_groq)
+        seen = {}
+
+        def fake_groq(user_msg, system_prompt, cfg, lang, chat_history=None):
+            seen["prompt"] = system_prompt
+            return dict(reply)
+        fake_groq.__name__ = "_call_groq"
+        mp._load_config = lambda: {"ai_provider": "groq"}
+        mp._call_groq = fake_groq
+        mp.reset_provider_breakers()
+
+        def undo():
+            mp._load_config, mp._call_groq = saved
+        return seen, undo
+
+    REPLY = {"reply": "لولو اسم حلو!", "face_expression": "happy", "tts_style": "soft",
+             "suggested_activity": "none", "comfort_mode": False, "parent_alert": False,
+             "memory_update": "", "remember": "قطة يوسف اسمها لولو", "reason": "ok"}
+
+    def test_facts_are_deduplicated_capped_and_deletable(self):
+        cid = make_child("ar", "Facts")
+        a = db.add_child_fact(cid, "قطة يوسف اسمها لولو")
+        self.assertEqual(db.add_child_fact(cid, "قطة يوسف إسمها لولو."), a)   # same fact
+        self.assertIsNone(db.add_child_fact(cid, "  "))
+        mine = db.add_child_fact(cid, "His sister is called Mariam", source="parent")
+        for i in range(db.MAX_CHILD_FACTS + 5):
+            db.add_child_fact(cid, f"likes toy{i}")
+        self.assertNotEqual(db.add_child_fact(cid, "likes cats"), db.add_child_fact(cid, "likes cars"))
+        facts = db.get_child_facts(cid)
+        self.assertEqual(len(facts), db.MAX_CHILD_FACTS)
+        self.assertIn(mine, [f["fact_id"] for f in facts])      # a parent's note is never dropped
+        db.delete_child_fact(mine)
+        self.assertNotIn(mine, [f["fact_id"] for f in db.get_child_facts(cid)])
+        self.assertTrue(db.delete_child(cid))                   # table is covered by deletion
+
+    def test_a_fact_from_a_reply_is_kept_and_reaches_the_next_prompt(self):
+        from ai import multi_provider as mp
+        cid = make_child("ar", "يوسف")
+        hist = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "y"}]
+        seen, undo = self._fake_cloud(mp, self.REPLY)
+        try:
+            r = mp.get_wanees_response("عندي قطة اسمها لولو", cid, chat_history=hist)
+            self.assertEqual(r["remember"], "")                 # internal: not handed on
+            self.assertEqual([f["fact"] for f in db.get_child_facts(cid)], ["قطة يوسف اسمها لولو"])
+            mp.get_wanees_response("أهلا تاني", cid, chat_history=hist)
+            self.assertIn("قطة يوسف اسمها لولو", seen["prompt"])
+            self.assertEqual(len(db.get_child_facts(cid)), 1)   # repeated, not duplicated
+        finally:
+            undo()
+
+    def test_nothing_is_kept_when_memory_is_off_or_on_a_parent_alert(self):
+        from ai import multi_provider as mp
+        hist = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "y"}]
+        cid = make_child("ar", "Private")
+        db.update_robot_prefs(cid, remember_conversations=False)
+        seen, undo = self._fake_cloud(mp, self.REPLY)
+        try:
+            mp.get_wanees_response("عندي قطة اسمها لولو", cid, chat_history=hist)
+        finally:
+            undo()
+        self.assertEqual(db.get_child_facts(cid), [])
+        cid2 = make_child("ar", "Alert")
+        seen, undo = self._fake_cloud(mp, dict(self.REPLY, parent_alert=True))
+        try:
+            mp.get_wanees_response("حاجة وحشة حصلت", cid2, chat_history=hist)
+        finally:
+            undo()
+        self.assertEqual(db.get_child_facts(cid2), [])
+
+    def test_parser_reads_the_remember_field(self):
+        from ai.response_parser import parse_wanees_response as parse
+        self.assertEqual(parse('{"reply":"hi","remember":"Adam loves trains"}')["remember"],
+                         "Adam loves trains")
+        self.assertEqual(parse('{"reply":"hi","remember":"none"}')["remember"], "")
+        self.assertEqual(parse('{"reply":"hi"}')["remember"], "")
+        self.assertEqual(parse('{"reply":"hi","remember":["a fact"]}')["remember"], "a fact")
+
+
 if __name__ == "__main__":
     unittest.main()

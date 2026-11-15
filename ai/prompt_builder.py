@@ -70,6 +70,14 @@ def build_system_prompt(child, prefs, memory, current_emotion,
     last_topic = memory.get("last_topic", "") or "none"
     mem_sum = (memory.get("memory_summary") or "no past chats")[:100]
 
+    # Lasting facts learned in earlier conversations or typed by a parent.
+    try:
+        import database.db_manager as _db
+        rows = _db.get_child_facts(child.get("child_id"), limit=15) if child.get("child_id") else []
+    except Exception:
+        rows = []
+    facts = "\n".join(f"  • {r['fact']}" for r in rows) or "  • nothing yet"
+
     # Live session context from the intelligence bus — what the child did
     # and felt in THIS session, so replies can reference it naturally
     # ("you did so well in the matching game!").
@@ -90,6 +98,11 @@ ABOUT {name}:
 - What helps when upset: {calming}
 - Last we chatted about: {last_topic}
 - Memory: {mem_sum}
+
+WHAT YOU ALREADY KNOW ABOUT {name} (from earlier days — true unless {name} says otherwise):
+{facts}
+Use these naturally when they fit (ask about the pet by name, offer the favourite thing).
+Never recite the list, and never say "my notes" or "my memory says".
 
 NOW: emotion seems {current_emotion}, mode is {current_mode}.
 THIS SESSION so far: {session_ctx or "just started"} — mention what they did when it fits (praise a game win, notice a calm break), never robotically.
@@ -137,7 +150,14 @@ AR:
 - "كان يومي حلو" → "ده بيفرحني قوي يا روحي! ✨ احكيلي كل حاجة!"
 
 Output ONLY this JSON:
-{"reply":"...","face_expression":"happy|calm|thinking|sad|surprised|listening|sleepy|comfort","tts_style":"soft|normal|very_slow","suggested_activity":"none|breathing|emotion_matching|social_story|visual_schedule|game|communication_board","comfort_mode":false,"parent_alert":false,"memory_update":"short note","reason":"why"}"""
+{"reply":"...","face_expression":"happy|calm|thinking|sad|surprised|listening|sleepy|comfort","tts_style":"soft|normal|very_slow","suggested_activity":"none|breathing|emotion_matching|social_story|visual_schedule|game|communication_board","comfort_mode":false,"parent_alert":false,"memory_update":"short note","remember":"","reason":"why"}
+
+"remember": ONE lasting fact {name} just told you that will still be true next month
+(a pet's or family member's name, a favourite food/toy/place, something that scares or
+calms them, something they are good at). Write it as a short third-person sentence in
+{name}'s language, e.g. "{name}'s cat is called Lulu" / "قطة {name} اسمها لولو".
+Leave it "" for moods, today's events, questions, greetings, anything already in the
+list above, and anything you are not sure about. Most replies have "remember":"".""".replace("{name}", name)
 
     return prompt
 

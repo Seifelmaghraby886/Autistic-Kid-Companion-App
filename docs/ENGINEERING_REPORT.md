@@ -128,7 +128,7 @@ upgraded its schema in place; the untouched original is in the backup.
 | `ui/aac_overlay.py` | Break / Stop / Help / Home on every activity screen |
 | `ui/parent_hub.py` | Grown-up area + live system status |
 | `ui/robot_settings.py` | Sound, privacy, sensory, AAC cards, schedule, robot body |
-| `tests/` | 64 automated tests |
+| `tests/` | 68 automated tests |
 | `scripts/prewarm_speech_cache.py`, `scripts/demo_capture.py` | Offline-voice builder; real-window journey + metrics |
 
 ### C.3 Rewritten files
@@ -245,8 +245,15 @@ spoken by the robotic system voice.
   a "battle game".
 - A full spoken turn is slow: Arabic ≈ 15 s (Whisper 7.5–8.6 s + AI 1.6–2.0 s
   + voice 5.2–5.8 s), English ≈ 11 s (2.2 + 1.5 + 7.4), measured on this PC.
-- Long-term memory is shallow: a new session reloads the last 3 exchanges and
-  one "last topic" note that each reply overwrites. Older facts are lost.
+- Lasting memory (added 2026-11-15): the AI reports at most one lasting fact per
+  reply ("the cat is called Lulu"); up to 40 per child are stored on the robot
+  (`child_facts` table) and the 15 most recent go into every prompt. Parents
+  read, add and delete them in **Robot & privacy → Privacy**. Nothing is noted
+  while "Remember conversations" is off or when a reply raises a parent alert.
+  Limits: it depends on the cloud model choosing what to note (the offline
+  companion notes nothing); a fact is never corrected automatically if it
+  stops being true; facts are not removed by the history retention period —
+  only by the parent.
 - Natural Egyptian voice needs internet for anything not cached; edge-tts is an
   unofficial service and broke once already.
 - Synthesis is slow when not cached (≈ 3.5 s per phrase on average here).
@@ -265,7 +272,7 @@ file where it was implemented, plus what was searched for and not found.
 ## F. Feature testing report
 
 **How things were tested**
-- *Auto* = `py -3.11 -m unittest discover -s tests` — 64 tests, temporary
+- *Auto* = `py -3.11 -m unittest discover -s tests` — 68 tests, temporary
   database, Qt offscreen, simulated body.
 - *Real run* = `scripts/demo_capture.py` — the real window on Windows with real
   speakers; screenshots in `docs/screenshots/`.
@@ -298,6 +305,8 @@ file where it was implemented, plus what was searched for and not found.
 | Full voice loop (speech → Whisper → cloud AI → Egyptian voice) | Live, synthetic speech, 2 ar + 1 en | **PARTIALLY TESTED** | Works; ≈ 15 s ar, ≈ 11 s en; one mishearing changed the reply; no real child, speaker not played |
 | Safety filter with cloud on | Live, Arabic self-harm sentence | **PASS** | Answered locally, parent alert raised, nothing sent |
 | "Cloud AI off" / "don't remember" switches | Live | **PASS** | Local reply only; 0 chat rows stored |
+| Lasting facts across sessions | Live on Groq and Gemini, ar + en, **all chat history deleted** before the second session; 4 automated tests | **PASS** | Recalled pet's name, offered the favourite food, suggested known interests; moods ("sad today") were correctly not stored; Gemini hit its free rate limit once and the chain fell back to Groq |
+| Parent view of remembered facts | Automated + real-window screenshot `28_privacy_memory.png` | **PASS** | Add, delete one, forget all |
 | Groq retired-model recovery | Live (404 → model list → new model) | **PASS** | |
 | Per-child memory | Auto: AAC enters history; cache per child | **PASS** | |
 | Offline fallback | Live (all providers failing) + auto | PASS | Rule-based only |
@@ -416,7 +425,7 @@ small bounded gestures, it cannot plan a path.
 
 **Test**
 ```bat
-py -3.11 -m unittest discover -s tests            :: 64 tests, ~16 s
+py -3.11 -m unittest discover -s tests            :: 68 tests, ~16 s
 py -3.11 scripts\qa_import_sweep.py
 py -3.11 scripts\qa_screen_construction.py
 py -3.11 scripts\qa_core_engines.py
@@ -471,7 +480,6 @@ Whisper models download automatically on first use (already present on this PC).
 | Item | Reason |
 |---|---|
 | Cerebras and ElevenLabs | Cerebras account returns 402; the ElevenLabs value in `.env` is a key ID, not a key |
-| Deeper long-term memory | Only the last 3 exchanges and one note survive a restart |
 | Removing the old keys from git history | Destructive rewrite of a pushed repo — your decision |
 | Anything on a Raspberry Pi | No Pi available in this work |
 | Real motors and sensors | No wiring information exists in the project; pins deliberately not invented |
