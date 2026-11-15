@@ -74,8 +74,9 @@ Output ONLY valid JSON, no markdown."""
                 if cfg.get("groq_api_key"):
                     from groq import Groq
                     client = Groq(api_key=cfg["groq_api_key"])
-                    response = client.chat.completions.create(
-                        model=cfg.get("groq_model", "llama-3.3-70b-versatile"),
+                    from ai.multi_provider import _groq_create
+                    response = _groq_create(
+                        client, cfg,
                         messages=[{"role": "user", "content": prompt}],
                         temperature=0.7, max_tokens=800,
                         response_format={"type": "json_object"},

@@ -10,8 +10,9 @@ sound, privacy and content.
 Developed on Windows; the target is a Raspberry Pi 5 inside the robot.
 *(Formerly "ARIA OS".)*
 
-> **Status:** cloud AI keys in this project are dead/leaked and must be
-> replaced; nothing has been run on a Pi yet; no motor has been driven.
+> **Status:** cloud conversation works through Groq and Gemini (re-tested
+> 2026-11-15); Cerebras and ElevenLabs are not usable yet; nothing has been
+> run on a Pi; no motor has been driven.
 > The honest, detailed picture is in **[docs/ENGINEERING_REPORT.md](docs/ENGINEERING_REPORT.md)**.
 
 ## Run (Windows)

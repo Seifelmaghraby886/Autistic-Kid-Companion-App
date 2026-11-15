@@ -230,18 +230,45 @@ def _call_groq(user_msg, system_prompt, cfg, lang, chat_history=None):
         if chat_history:
             msgs.extend(chat_history)
         msgs.append({"role": "user", "content": user_msg})
-        response = client.chat.completions.create(
-            model=cfg.get("groq_model", "llama-3.3-70b-versatile"),
-            messages=msgs,
-            temperature=0.7,
-            max_tokens=1024,
-            response_format={"type": "json_object"},
-        )
+        response = _groq_create(client, cfg, messages=msgs, temperature=0.7,
+                                max_tokens=1024,
+                                response_format={"type": "json_object"})
         return parse_wanees_response(response.choices[0].message.content.strip())
     except Exception as e:
         if "rate" in str(e).lower() or "quota" in str(e).lower() or "429" in str(e):
             raise RateLimitError(str(e))
         raise
+
+
+_groq_model = {}          # discovered replacement for a retired model name
+_GROQ_NOT_CHAT = ("whisper", "guard", "orpheus", "tts", "safeguard")
+_GROQ_PREFERRED = ("gpt-oss-120b", "llama-3.3-70b", "qwen", "gpt-oss-20b", "llama")
+
+
+def _groq_create(client, cfg, **kwargs):
+    """Chat completion on Groq that survives a retired model name.
+
+    Groq removes models a few times a year. When the configured one is gone
+    the account is asked which chat models it has, and the best match is
+    used for the rest of the run instead of failing every sentence.
+    """
+    model = _groq_model.get("id") or cfg.get("groq_model", "openai/gpt-oss-120b")
+    try:
+        return client.chat.completions.create(model=model, **kwargs)
+    except Exception as e:
+        msg = str(e).lower()
+        if "model_not_found" not in msg and "decommissioned" not in msg                 and "does not exist" not in msg:
+            raise
+        ids = [m.id for m in client.models.list().data
+               if not any(x in m.id.lower() for x in _GROQ_NOT_CHAT)]
+        ids = [i for i in ids if i != model]
+        if not ids:
+            raise
+        pick = next((i for want in _GROQ_PREFERRED for i in ids if want in i.lower()),
+                    ids[0])
+        _groq_model["id"] = pick
+        print(f"[groq: model {model!r} is gone — using {pick!r}]")
+        return client.chat.completions.create(model=pick, **kwargs)
 
 
 # ─── Anthropic Claude ──────────────────────────────────────────────────
@@ -508,7 +535,6 @@ def generate_text(prompt: str, system: str = "", json_mode: bool = False,
                 from groq import Groq
                 client = Groq(api_key=cfg["groq_api_key"])
                 kwargs = {
-                    "model": cfg.get("groq_model", "llama-3.3-70b-versatile"),
                     "messages": [
                         {"role": "system", "content": system or "You are a helpful assistant."},
                         {"role": "user", "content": prompt},
@@ -518,13 +544,13 @@ def generate_text(prompt: str, system: str = "", json_mode: bool = False,
                 }
                 if json_mode:
                     kwargs["response_format"] = {"type": "json_object"}
-                resp = client.chat.completions.create(**kwargs)
+                resp = _groq_create(client, cfg, **kwargs)
                 return resp.choices[0].message.content.strip()
 
             if prov == "cerebras" and cfg.get("cerebras_api_key") and enabled_in(cfg, "ai_cerebras"):
                 import requests
                 payload = {
-                    "model": cfg.get("cerebras_model", "llama-3.3-70b"),
+                    "model": cfg.get("cerebras_model", "gpt-oss-120b"),
                     "messages": [
                         {"role": "system", "content": system or "You are a helpful assistant."},
                         {"role": "user", "content": prompt},

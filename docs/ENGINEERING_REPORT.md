@@ -8,13 +8,18 @@ was changed, what was tested and how, and what is still not done.
 
 **Read this first**
 
-1. **Cloud AI does not work right now.** Every configured key failed in real
-   calls: Groq *invalid key*, Gemini *"reported as leaked"*, Cerebras
-   *402 payment required*, ElevenLabs *missing permission*. Wanees currently
-   answers with his built-in replies. New keys are needed (section D.5).
-2. **All four keys are in the repository's git history** (one commit) and the
-   repo has a GitHub remote. Rotate every key; removing them from history is a
-   separate, deliberate step that was **not** done here.
+1. **Cloud AI works with the keys replaced on 2026-11-15** (re-tested live the
+   same day): Groq and Gemini answer in Egyptian Arabic and English and recall
+   earlier turns. **Cerebras still returns 402 payment required** and the
+   **ElevenLabs value is a key ID, not an API key** (the service rejects it),
+   so neither is in use; Wanees does not need them. Groq had retired the
+   configured model (`llama-3.3-70b-versatile`); it now uses
+   `openai/gpt-oss-120b` and picks a live model by itself if that is retired.
+2. **The four old keys are still in the repository's git history** (one commit)
+   and the repo has a GitHub remote. The old Groq and Gemini keys were already
+   rejected by their services; make sure the old Cerebras and ElevenLabs keys
+   are revoked too. Removing them from
+   history is a separate, deliberate step that was **not** done here.
 3. **Nothing has run on a Raspberry Pi.** Everything below was done on Windows.
 4. **No physical movement has ever been commanded.** Only the simulator.
 
@@ -194,7 +199,7 @@ open conversation richer.
 |---|---|---|---|
 | AAC understanding | Rule-based interpreter | Robot | Yes — unit tests + real run |
 | Navigation / commands by voice | Keyword router with negation | Robot | Yes — incl. real Whisper output |
-| Free conversation | Cloud LLM chain (Groq → Cerebras → Gemini → OpenRouter → Anthropic → OpenAI → Ollama) | Cloud | **BLOCKED — no working key** |
+| Free conversation | Cloud LLM chain (Groq → Cerebras → Gemini → OpenRouter → Anthropic → OpenAI → Ollama) | Cloud | **PASS** (Groq, Gemini live 2026-11-15; Cerebras 402) |
 | Offline conversation | `ai/local_companion.py` | Robot | Yes |
 | Safety | Input filter (English + Arabic), output filter | Robot | Yes |
 | Arabic STT | faster-whisper `medium` on PC, `small` on ARM | Robot | Yes on PC; not on Pi |
@@ -223,7 +228,7 @@ spoken by the robotic system voice.
 - RAM: the home screen used ~150 MB here; Whisper dominates once loaded.
 
 ### D.5 Configuration
-1. Create new keys (the current ones are dead/leaked).
+1. Keys were replaced on 2026-11-15. Cerebras needs billing enabled and ElevenLabs needs the real API key (not its ID) if you want them.
 2. Enter them in **Grown-ups → AI providers** (or `.env`, one `name=value` per
    line: `groq_api_key`, `gemini_api_key`, `cerebras_api_key`, `elevenlabs_api_key`).
    `.env` is git-ignored; keys are never written to `app_config.json`.
@@ -233,7 +238,15 @@ spoken by the robotic system voice.
 6. Whisper size: `"whisper_model": "base" | "small" | "medium"`.
 
 ### D.6 Remaining limitations
-- Cloud conversation, Egyptian reply quality and cross-turn recall are unverified.
+- Cloud replies were checked on a handful of sentences only, by reading them —
+  not by a native-speaker review or with a real child. Seen in that sample:
+  one reply addressed a boy in the feminine ("خدي"), replies lean on
+  endearments, and a Whisper mishearing ("معاك" → "معارك") made Wanees offer
+  a "battle game".
+- A full spoken turn is slow: Arabic ≈ 15 s (Whisper 7.5–8.6 s + AI 1.6–2.0 s
+  + voice 5.2–5.8 s), English ≈ 11 s (2.2 + 1.5 + 7.4), measured on this PC.
+- Long-term memory is shallow: a new session reloads the last 3 exchanges and
+  one "last topic" note that each reply overwrites. Older facts are lost.
 - Natural Egyptian voice needs internet for anything not cached; edge-tts is an
   unofficial service and broke once already.
 - Synthesis is slow when not cached (≈ 3.5 s per phrase on average here).
@@ -277,11 +290,16 @@ file where it was implemented, plus what was searched for and not found.
 | Scan mode with head nods | Existing QA script only | PARTIALLY TESTED | Not tested with the new row and a real camera |
 | Parent gate (hold + PIN) | Auto: hold works, tap ignored | PARTIALLY TESTED | PIN dialog not exercised |
 | State machine | Auto (5 tests) + real run log | PASS | — |
-| Cloud AI connectivity | Live calls | **FAIL** | Groq 401, Gemini 403 leaked, Cerebras 402 |
-| Egyptian Arabic AI replies | — | **BLOCKED** | Needs a working key |
-| English AI replies | — | **BLOCKED** | Needs a working key |
-| Conversation context (cloud) | — | **BLOCKED** | Needs a working key |
-| Per-child memory | Auto: AAC enters history; cache per child | PARTIALLY TESTED | Cloud recall blocked |
+| Cloud AI connectivity | Live calls, new keys, 2026-11-15 | **PARTIALLY TESTED** | Groq PASS (0.9–2.9 s), Gemini PASS (2.1–8.8 s), Cerebras FAIL 402, ElevenLabs FAIL (key ID given instead of key); OpenRouter/Anthropic/OpenAI/Ollama have no key — not tested |
+| Egyptian Arabic AI replies | Live, 6 sentences | **PASS** | Egyptian dialect, short; one feminine form to a boy; not reviewed by a native speaker or child |
+| English AI replies | Live, 4 sentences | **PASS** | |
+| Conversation context (cloud) | Live, 3-turn recall in ar and en | **PASS** | "فاكر أنا بحب إيه؟" → cats; "favourite thing" → trains |
+| Memory across sessions | Live, real ConversationEngine, new engine on same child | **PASS** | Recalled the cat's name from the last 3 stored exchanges; older facts are not kept |
+| Full voice loop (speech → Whisper → cloud AI → Egyptian voice) | Live, synthetic speech, 2 ar + 1 en | **PARTIALLY TESTED** | Works; ≈ 15 s ar, ≈ 11 s en; one mishearing changed the reply; no real child, speaker not played |
+| Safety filter with cloud on | Live, Arabic self-harm sentence | **PASS** | Answered locally, parent alert raised, nothing sent |
+| "Cloud AI off" / "don't remember" switches | Live | **PASS** | Local reply only; 0 chat rows stored |
+| Groq retired-model recovery | Live (404 → model list → new model) | **PASS** | |
+| Per-child memory | Auto: AAC enters history; cache per child | **PASS** | |
 | Offline fallback | Live (all providers failing) + auto | PASS | Rule-based only |
 | Provider circuit breaker | Live: 25 s → 5.9 s first, 0.01 s after | PASS | — |
 | Safety filter (Arabic + English) | Auto + live | PASS | Keyword-based |
@@ -341,6 +359,9 @@ file where it was implemented, plus what was searched for and not found.
 | Emotion model — TFLite | 5.6 ms/face | live |
 | Camera | open 0.34 s, 24 fps capture | live |
 | AI reply, all providers dead | 5.9 s first, 0.01 s after | live |
+| AI reply, Groq (new key) | 0.9–2.9 s | live |
+| AI reply, Gemini (new key) | 2.1–8.8 s | live |
+| Full spoken turn, Arabic / English | ≈ 15 s / ≈ 11 s | live, synthetic speech |
 | Shutdown | 0.02 s | real run |
 
 Not measured: cloud AI latency (no key), audio output latency in ms, anything
@@ -449,8 +470,9 @@ Whisper models download automatically on first use (already present on this PC).
 
 | Item | Reason |
 |---|---|
-| Working cloud conversation | No valid key |
-| Removing leaked keys from git history | Destructive rewrite of a pushed repo — your decision |
+| Cerebras and ElevenLabs | Cerebras account returns 402; the ElevenLabs value in `.env` is a key ID, not a key |
+| Deeper long-term memory | Only the last 3 exchanges and one note survive a restart |
+| Removing the old keys from git history | Destructive rewrite of a pushed repo — your decision |
 | Anything on a Raspberry Pi | No Pi available in this work |
 | Real motors and sensors | No wiring information exists in the project; pins deliberately not invented |
 | CSI camera (`picamera2`) | Not implemented |

@@ -205,8 +205,8 @@ class SettingsScreen(QWidget):
             "https://console.groq.com/keys",
             "FREE — 30 req/min, instant speed",
             "groq_model",
-            ["llama-3.3-70b-versatile", "llama-3.1-8b-instant",
-             "mixtral-8x7b-32768", "gemma2-9b-it"],
+            ["openai/gpt-oss-120b", "openai/gpt-oss-20b",
+             "qwen/qwen3.8-27b"],
         ))
 
         # ── Cerebras (NEW — also free, super fast)
