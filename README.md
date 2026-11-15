@@ -24,7 +24,7 @@ Grown-ups: press and hold the ⋯ on the face for 1.5 s, then enter the PIN.
 
 ## Test
 ```bat
-py -3.11 -m unittest discover -s tests       :: 64 tests, temporary database, nothing moves
+py -3.11 -m unittest discover -s tests       :: 68 tests, temporary database, nothing moves
 py -3.11 scripts\demo_capture.py ar          :: real window, screenshots, metrics
 ```
 
