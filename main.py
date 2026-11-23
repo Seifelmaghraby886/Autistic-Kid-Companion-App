@@ -359,6 +359,8 @@ class WaneesMainWindow(QMainWindow):
         self._emotion_monitor = None  # ambient camera emotion watcher
         self._face_input = None       # camera presence / look-to-listen / gestures
         self._shell = None
+        self._companion = None        # reminders, follow-ups, daily check-ins
+        self._reminder_card = None
 
         self._stack = QStackedWidget()
         self.setCentralWidget(self._stack)
@@ -489,6 +491,9 @@ class WaneesMainWindow(QMainWindow):
                         pass
                     setattr(self, attr, None)
             self._interaction = None
+            if self._companion is not None:
+                self._companion.stop()
+                self._companion = None
 
         self._child_id = child_id
         self._audio.load_prefs(child_id)    # this child's volume / sound switches
@@ -610,6 +615,7 @@ class WaneesMainWindow(QMainWindow):
     def _show_shell(self):
         """Wanees OS home — voice-first, hands-free. The default screen."""
         engine = self._ensure_conversation()
+        self._ensure_companion()
         self._ensure_emotion_monitor()
         self._ensure_face_input()
         # Listening is continuous when the child is present; face_input
@@ -666,6 +672,11 @@ class WaneesMainWindow(QMainWindow):
             "shell":      self._show_shell,
             "dashboard":  self._show_dashboard,
             "providers":  self._show_provider_center,
+            "care":           lambda: self._show_care("profile"),
+            "care_reminders": lambda: self._show_care("reminders"),
+            "care_summary":   lambda: self._show_care("summary"),
+            "care_voice":     lambda: self._show_care("voice"),
+            "care_look":      lambda: self._show_care("look"),
             "profiles":   self._show_profiles,
             "parent_hub": self._show_parent_hub,
             "robot_settings": self._show_robot_settings,
@@ -688,9 +699,64 @@ class WaneesMainWindow(QMainWindow):
             traceback.print_exc()
             return False
 
+    # ── Wanees starts conversations: reminders, follow-ups, check-ins ──
+    # Screens where Wanees must not speak up: the parent area, setup, and
+    # Talk (it owns the microphone itself).
+    _NO_COMPANION_SCREENS = {
+        "ParentHubScreen", "RobotSettingsScreen", "ParentCareScreen",
+        "ParentDashboardScreen", "SettingsScreen", "ProviderCenterScreen",
+        "WelcomeBackScreen", "ChildProfileSetup", "ParentProfileSetup",
+        "TalkScreen",
+    }
+
+    def _ensure_companion(self):
+        if self._companion is None and self._child_id:
+            try:
+                from core.companion import CompanionScheduler
+                self._companion = CompanionScheduler(self._child_id,
+                                                     self._deliver_companion, self)
+                self._companion.start()
+            except Exception:
+                traceback.print_exc()
+                self._companion = None
+
+    def _deliver_companion(self, action, mark):
+        """Say a reminder / follow-up / check-in now if the moment is right.
+        Returns False to have the scheduler try again in 30 seconds."""
+        engine = self._conversation
+        if engine is None or not engine.is_started() or engine.is_busy():
+            return False
+        screen = type(self._current_screen).__name__
+        if screen in self._NO_COMPANION_SCREENS:
+            return False
+        # Questions need the answer to reach the conversation engine, which
+        # only happens on the home screen (tool screens route speech to
+        # their buttons). Reminders are time-critical and go anywhere else.
+        if action["kind"] != "reminder" and screen != "WaneesShell":
+            return False
+        on_answer = mark()
+        try:
+            if self._reminder_card is None:
+                from ui.reminder_card import ReminderCard
+                self._reminder_card = ReminderCard(self)
+            self._reminder_card.show_action(action)
+        except Exception:
+            traceback.print_exc()
+        engine.ask(action["text"], on_answer=on_answer, expression="happy",
+                   reason=f"companion:{action['kind']}")
+        return True
+
+    def _show_care(self, tab="profile"):
+        def make():
+            from ui.parent_care import ParentCareScreen
+            screen = ParentCareScreen(self._child_id, tab)
+            screen.go_back.connect(self._show_parent_hub)
+            return screen
+        self._safe_navigate(make)
+
     def _show_parent_hub(self):
         """Grown-up area — reached by press-and-hold on the face, PIN-gated."""
-        if type(self._current_screen).__name__ not in ("ParentHubScreen", "RobotSettingsScreen"):
+        if type(self._current_screen).__name__ not in ("ParentHubScreen", "RobotSettingsScreen", "ParentCareScreen"):
             if not self._parent_pin_ok():
                 return
         def make():
@@ -1172,6 +1238,8 @@ class WaneesMainWindow(QMainWindow):
 
     def closeEvent(self, event):
         self._states.shutting_down()
+        if self._companion is not None:
+            self._companion.stop()
         try:
             self._audio.stop_all()
         except Exception:
@@ -1280,6 +1348,12 @@ def main():
 
     font = QFont("Segoe UI", 10)
     app.setFont(font)
+    # Parent's text size and colours, applied to every screen.
+    try:
+        from ui import theme
+        theme.install(app)
+    except Exception as e:
+        print(f"[theme not applied: {e}]")
 
     window = WaneesMainWindow()
 

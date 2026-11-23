@@ -172,7 +172,7 @@ get_context().set_child(TEST_CHILD)
 get_context().record_activity("game:memory", "won")
 p = build_system_prompt({"name": "T", "age": 7, "language": "en"},
                         {}, {}, "happy", "chat", None)
-check("prompt: session context injected", "THIS SESSION" in p and "game:memory" in p)
+check("prompt: session context injected", "This session so far" in p and "game:memory" in p)
 
 # ── 7. cross-session memory consolidation ───────────────────────────
 mem_before = (db.get_ai_memory(TEST_CHILD) or {}).get("memory_summary") or ""

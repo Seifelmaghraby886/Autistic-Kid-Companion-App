@@ -15,6 +15,11 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel,
 from ui.styles import COLORS, MAIN_STYLE
 
 _TILES = [
+    ("care",           "🧒", "About my child",     "Questions Wanees uses in every conversation"),
+    ("care_reminders", "⏰", "Reminders",          "Appointments: Wanees reminds before, asks after"),
+    ("care_summary",   "📝", "Daily summary",      "End-of-day report and daily check-in times"),
+    ("care_voice",     "🔊", "Wanees's voice",     "Choose the voice, hear it, emotional voice on/off"),
+    ("care_look",      "🎨", "Colours & text",     "Change colours and text size, or reset to default"),
     ("parent",         "📊", "Parent dashboard",   "Activity history, emotion log, reports"),
     ("robot_settings", "🤖", "Robot & privacy",    "Sound, sensory, microphone, camera, memory, AAC cards, schedule"),
     ("profiles",       "👨‍👩‍👧", "Child profiles",     "Switch or add a child"),

@@ -315,6 +315,18 @@ class ChildProfileSetup(QWidget):
         )
         fl.addWidget(self._calming)
 
+        # ── Detailed questions — everything here is used in conversations
+        fl.addWidget(self._section("Get to know your child"))
+        intro = QLabel("All optional. The more you share, the better Wanees can talk with "
+                       "your child: names of family, pets and teachers, what calms them, "
+                       "what to avoid. You can change these later in Grown-ups → About my child.")
+        intro.setWordWrap(True)
+        intro.setStyleSheet(f"font-size: 12px; color: {COLORS['text_light']};")
+        fl.addWidget(intro)
+        from ui.child_details_form import ChildDetailsForm
+        self._details = ChildDetailsForm()
+        fl.addWidget(self._details)
+
         fl.addSpacing(10)
 
     def resizeEvent(self, event):
@@ -349,6 +361,7 @@ class ChildProfileSetup(QWidget):
             known_triggers=[t.split(" ")[0] for t in self._triggers.selected()],
             calming_methods=[t.split(" ")[0] for t in self._calming.selected()],
         )
+        db.set_child_details(child_id, self._details.answers())
 
         db.set_setting("active_child_id", child_id)
         self._child_id = child_id

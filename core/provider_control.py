@@ -98,6 +98,13 @@ def set_api_key(cfg_key: str, value: str) -> bool:
     return _save(cfg)
 
 
+def set_config_value(key: str, value) -> bool:
+    """Save one non-secret setting (e.g. elevenlabs_voice_id)."""
+    cfg = _load()
+    cfg[key] = value
+    return _save(cfg)
+
+
 def get_api_key(cfg_key: str) -> str:
     """Read an API key from app_config.json (empty string if unset)."""
     return str(_load().get(cfg_key, "") or "")

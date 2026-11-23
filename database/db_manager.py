@@ -280,8 +280,55 @@ def _m4_child_facts(conn):
     """)
 
 
+def _m5_care_tables(conn):
+    """Parent-entered profile answers, timed reminders, daily check-ins and
+    end-of-day summaries."""
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS child_details (
+            child_id INTEGER NOT NULL REFERENCES children(child_id),
+            key      TEXT NOT NULL,
+            value    TEXT NOT NULL,
+            PRIMARY KEY (child_id, key)
+        );
+        CREATE TABLE IF NOT EXISTS reminders (
+            reminder_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+            child_id          INTEGER NOT NULL REFERENCES children(child_id),
+            title             TEXT NOT NULL,
+            emoji             TEXT DEFAULT '⏰',
+            due_at            TEXT NOT NULL,
+            remind_before_min INTEGER DEFAULT 30,
+            ask_after_min     INTEGER DEFAULT 60,
+            repeat            TEXT DEFAULT 'none',
+            reminded_at       TEXT,
+            followed_up_at    TEXT,
+            outcome           TEXT,
+            created_at        TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_reminders_child ON reminders(child_id, due_at);
+        CREATE TABLE IF NOT EXISTS checkins (
+            checkin_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+            child_id    INTEGER NOT NULL REFERENCES children(child_id),
+            day         TEXT NOT NULL,
+            kind        TEXT NOT NULL,
+            question    TEXT,
+            answer      TEXT,
+            asked_at    TEXT,
+            answered_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_checkins_child ON checkins(child_id, day);
+        CREATE TABLE IF NOT EXISTS daily_summaries (
+            child_id   INTEGER NOT NULL REFERENCES children(child_id),
+            day        TEXT NOT NULL,
+            text       TEXT NOT NULL,
+            source     TEXT DEFAULT 'ai',
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (child_id, day)
+        );
+    """)
+
+
 _MIGRATIONS = [_m1_rename_reply_column, _m2_robot_tables, _m3_default_voice,
-               _m4_child_facts]
+               _m4_child_facts, _m5_care_tables]
 
 
 def _run_migrations(conn):
@@ -457,6 +504,7 @@ def delete_child(child_id):
             "voice_settings", "ai_memory",
             "robot_prefs", "aac_custom_cards", "aac_hidden_cards",
             "schedule_items", "interaction_log", "child_facts",
+            "child_details", "reminders", "checkins", "daily_summaries",
         ):
             conn.execute(f"DELETE FROM {tbl} WHERE child_id=?", (child_id,))
         conn.execute("DELETE FROM children WHERE child_id=?", (child_id,))
@@ -720,6 +768,12 @@ DEFAULT_ROBOT_PREFS = {
     "cloud_ai_enabled": True, "cloud_vision_enabled": False,
     "remember_conversations": True,
     "memory_retention_days": 30,
+    # daily companionship — Wanees starts these conversations himself
+    "checkins_enabled": True,
+    "morning_checkin": "08:00",       # "What will you do today?" (window: 4 h)
+    "evening_checkin": "17:30",       # "How was your day?"       (window: 4 h)
+    "daily_summary_time": "20:30",    # parent summary is written after this
+    "summary_language": "auto",       # auto (= child's) | en | ar | de
 }
 
 
@@ -986,6 +1040,176 @@ def clear_child_facts(child_id):
     conn.commit()
     conn.close()
     return n
+
+
+# ─── Parent's answers about the child ───────────────────────────────────────
+
+def get_child_details(child_id):
+    """{question_key: answer} for everything the parent filled in."""
+    conn = get_connection()
+    rows = conn.execute("SELECT key, value FROM child_details WHERE child_id=?",
+                        (child_id,)).fetchall()
+    conn.close()
+    return {r["key"]: r["value"] for r in rows}
+
+
+def set_child_details(child_id, answers):
+    """Save answers; an empty answer removes that key."""
+    conn = get_connection()
+    for key, value in answers.items():
+        value = (value or "").strip()
+        if value:
+            conn.execute("INSERT OR REPLACE INTO child_details (child_id, key, value) "
+                         "VALUES (?,?,?)", (child_id, key, value))
+        else:
+            conn.execute("DELETE FROM child_details WHERE child_id=? AND key=?",
+                         (child_id, key))
+    conn.commit()
+    conn.close()
+
+
+# ─── Reminders (appointments, events) ───────────────────────────────────────
+
+def add_reminder(child_id, title, due_at, emoji="⏰", remind_before_min=30,
+                 ask_after_min=60, repeat="none"):
+    """due_at: local datetime or ISO string 'YYYY-MM-DDTHH:MM'."""
+    if isinstance(due_at, datetime):
+        due_at = due_at.isoformat(timespec="minutes")
+    conn = get_connection()
+    cur = conn.execute(
+        "INSERT INTO reminders (child_id, title, emoji, due_at, remind_before_min, "
+        "ask_after_min, repeat) VALUES (?,?,?,?,?,?,?)",
+        (child_id, title.strip(), emoji or "⏰", due_at, int(remind_before_min),
+         int(ask_after_min), repeat))
+    conn.commit()
+    rid = cur.lastrowid
+    conn.close()
+    return rid
+
+
+def get_reminder(reminder_id):
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM reminders WHERE reminder_id=?",
+                       (reminder_id,)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def list_reminders(child_id, since=None):
+    """Reminders ordered by time; `since` (ISO) drops older ones."""
+    conn = get_connection()
+    if since:
+        rows = conn.execute("SELECT * FROM reminders WHERE child_id=? AND due_at>=? "
+                            "ORDER BY due_at", (child_id, since)).fetchall()
+    else:
+        rows = conn.execute("SELECT * FROM reminders WHERE child_id=? ORDER BY due_at",
+                            (child_id,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def update_reminder(reminder_id, **fields):
+    allowed = {"title", "emoji", "due_at", "remind_before_min", "ask_after_min",
+               "repeat", "reminded_at", "followed_up_at", "outcome"}
+    fields = {k: v for k, v in fields.items() if k in allowed}
+    if not fields:
+        return
+    sets = ", ".join(f"{k}=?" for k in fields)
+    conn = get_connection()
+    conn.execute(f"UPDATE reminders SET {sets} WHERE reminder_id=?",
+                 list(fields.values()) + [reminder_id])
+    conn.commit()
+    conn.close()
+
+
+def delete_reminder(reminder_id):
+    conn = get_connection()
+    conn.execute("DELETE FROM reminders WHERE reminder_id=?", (reminder_id,))
+    conn.commit()
+    conn.close()
+
+
+# ─── Daily check-ins ────────────────────────────────────────────────────────
+
+def add_checkin(child_id, kind, question, day=None):
+    day = day or datetime.now().date().isoformat()
+    conn = get_connection()
+    cur = conn.execute("INSERT INTO checkins (child_id, day, kind, question, asked_at) "
+                       "VALUES (?,?,?,?,?)",
+                       (child_id, day, kind, question, datetime.now().isoformat()))
+    conn.commit()
+    cid = cur.lastrowid
+    conn.close()
+    return cid
+
+
+def answer_checkin(checkin_id, answer):
+    conn = get_connection()
+    conn.execute("UPDATE checkins SET answer=?, answered_at=? WHERE checkin_id=?",
+                 (answer, datetime.now().isoformat(), checkin_id))
+    conn.commit()
+    conn.close()
+
+
+def get_checkins(child_id, day):
+    conn = get_connection()
+    rows = conn.execute("SELECT * FROM checkins WHERE child_id=? AND day=? "
+                        "ORDER BY asked_at", (child_id, day)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+# ─── End-of-day summaries for parents ───────────────────────────────────────
+
+def save_daily_summary(child_id, day, text, source="ai"):
+    conn = get_connection()
+    conn.execute("INSERT OR REPLACE INTO daily_summaries (child_id, day, text, source, "
+                 "created_at) VALUES (?,?,?,?,?)",
+                 (child_id, day, text, source, datetime.now().isoformat()))
+    conn.commit()
+    conn.close()
+
+
+def get_daily_summary(child_id, day):
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM daily_summaries WHERE child_id=? AND day=?",
+                       (child_id, day)).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def list_daily_summaries(child_id, limit=30):
+    conn = get_connection()
+    rows = conn.execute("SELECT * FROM daily_summaries WHERE child_id=? "
+                        "ORDER BY day DESC LIMIT ?", (child_id, limit)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_day_activity(child_id, day):
+    """Everything logged for a child on one day (ISO date) — the raw material
+    for the parent summary."""
+    like = f"{day}%"
+    conn = get_connection()
+    chats = conn.execute("SELECT timestamp, user_message, wanees_reply, detected_emotion "
+                         "FROM chat_logs WHERE child_id=? AND timestamp LIKE ? "
+                         "ORDER BY timestamp", (child_id, like)).fetchall()
+    emotions = conn.execute("SELECT timestamp, emotion, confidence, source "
+                            "FROM emotion_logs WHERE child_id=? AND timestamp LIKE ? "
+                            "ORDER BY timestamp", (child_id, like)).fetchall()
+    events = conn.execute("SELECT timestamp, kind, detail FROM interaction_log "
+                          "WHERE child_id=? AND timestamp LIKE ? ORDER BY timestamp",
+                          (child_id, like)).fetchall()
+    reminders = conn.execute("SELECT * FROM reminders WHERE child_id=? AND due_at LIKE ? "
+                             "ORDER BY due_at", (child_id, like)).fetchall()
+    conn.close()
+    return {
+        "chats": [dict(r) for r in chats],
+        "emotions": [dict(r) for r in emotions],
+        "events": [dict(r) for r in events],
+        "reminders": [dict(r) for r in reminders],
+        "checkins": get_checkins(child_id, day),
+    }
 
 
 # Every public function gets the leaked-connection guard. get_connection is

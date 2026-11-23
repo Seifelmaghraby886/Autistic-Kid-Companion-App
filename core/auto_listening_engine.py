@@ -54,7 +54,7 @@ class AutoListeningEngine(QObject):
         self._stt = None
         # Generous silence window — autistic children often speak with long
         # pauses between words; a short window cuts them off mid-sentence.
-        self.max_record_seconds = 20
+        self.max_record_seconds = 30   # long stories are not cut off
         self.silence_seconds = 3.5
 
     # ── state ────────────────────────────────────────────────────────

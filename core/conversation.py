@@ -18,6 +18,7 @@ conversation and its memory survive screen changes.
 """
 
 import threading
+import time
 
 from PySide6.QtCore import QObject, Signal, QTimer
 
@@ -268,7 +269,7 @@ class ConversationEngine(QObject):
     def _seed_memory(self):
         """Load the last few exchanges so the conversation feels continuous."""
         try:
-            recent = db.get_chat_logs(self.child_id, limit=3)
+            recent = db.get_chat_logs(self.child_id, limit=6)
         except Exception:
             recent = []
         for row in reversed(recent or []):
@@ -286,12 +287,13 @@ class ConversationEngine(QObject):
         _log(f"greeting ({self._lang})")
         self._auto.set_state(ListenState.GREETING)
         self._last_reply = text
+        # The greeting is the happiest moment: excited face, excited voice.
         self.wanees_replied.emit({
-            "reply": text, "face_expression": "happy", "tts_style": "soft",
+            "reply": text, "face_expression": "excited", "tts_style": "soft",
             "suggested_activity": "none", "comfort_mode": False,
             "parent_alert": False, "reason": "greeting",
         })
-        self._speak(text, "soft")
+        self._speak(text, "soft", expression="excited")
 
     # ── listening loop ───────────────────────────────────────────────
     def _listen(self):
@@ -348,6 +350,30 @@ class ConversationEngine(QObject):
         })
         QTimer.singleShot(120, lambda: self._speak(text, style, essential, expression))
 
+    def is_busy(self) -> bool:
+        """True while Wanees is greeting, thinking, speaking or opening a screen —
+        a reminder or check-in waits until this is over."""
+        try:
+            from core.auto_listening_engine import ListenState
+            state = self._auto.state
+            return self._speaking or state in (ListenState.GREETING, ListenState.THINKING,
+                                               ListenState.SPEAKING, ListenState.OPENING,
+                                               ListenState.HEARD)
+        except Exception:
+            return self._speaking
+
+    def ask(self, text, on_answer=None, expression="happy", reason="companion",
+            wait_s=180):
+        """Wanees starts the conversation: speak `text`, then listen. The next
+        thing the child says within `wait_s` seconds goes to `on_answer(text)`
+        (e.g. saved as how the appointment went), and the AI still answers it
+        normally, knowing which question it replies to."""
+        self._history.append({"role": "assistant", "content": text})
+        self._history = self._history[-12:]
+        self._pending_answer = on_answer
+        self._pending_answer_until = time.time() + wait_s if on_answer else 0
+        self.say(text, expression=expression, style="soft", reason=reason)
+
     def note_exchange(self, said, reply):
         """Add a non-voice exchange (an AAC card) to the conversation memory so
         the AI knows about it and never asks the same thing again."""
@@ -401,6 +427,14 @@ class ConversationEngine(QObject):
             else:
                 self._auto_listen()
         else:
+            cb = getattr(self, "_pending_answer", None)
+            if cb is not None:
+                self._pending_answer = None
+                if time.time() <= getattr(self, "_pending_answer_until", 0):
+                    try:
+                        cb(text)
+                    except Exception as e:
+                        _log(f"answer handler error: {e}")
             self._think(text)
 
     def _on_listen_error(self, msg):
@@ -474,7 +508,7 @@ class ConversationEngine(QObject):
 
         self.wanees_replied.emit(resp)
         self._pending_comfort = bool(resp.get("comfort_mode"))
-        self._speak(reply, resp.get("tts_style", "soft"),
+        self._speak(resp.get("reply_spoken") or reply, resp.get("tts_style", "soft"),
                     expression=resp.get("face_expression", "calm"))
 
     # ── TTS (off the UI thread) ──────────────────────────────────────

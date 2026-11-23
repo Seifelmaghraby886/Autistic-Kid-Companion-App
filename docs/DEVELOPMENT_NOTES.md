@@ -25,6 +25,17 @@ Key modules:
 | API keys | `core/secrets.py` — keys live in `.env`, never in `config/app_config.json` |
 | Data | `database/db_manager.py` → `database/wanees.db` (SQLite, not in git) |
 
+## Daily companionship (Wanees starts conversations)
+
+| Part | Files |
+|---|---|
+| Parent's questionnaire (used in every prompt) | `core/child_questions.py`, `ui/child_details_form.py` |
+| Reminders → follow-up, morning/evening check-ins | `core/companion.py` (timing is pure, tested in `tests/test_core.py::CompanionTests`) |
+| Delivery (when Wanees may speak up) | `main.py` → `_deliver_companion`, `ui/reminder_card.py` |
+| End-of-day parent summary (Claude, plain fallback) | `core/daily_summary.py` |
+| Parent screens | `ui/parent_care.py` — Grown-ups → About my child / Reminders / Daily summary |
+| Claude (main AI, `claude-opus-5-5`) | `ai/claude_client.py`; `ai_provider` is `anthropic` in config |
+
 ## API keys
 
 `config/app_config.json` is committed to a public repo, so its key fields

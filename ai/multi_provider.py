@@ -102,6 +102,11 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
                         result["reply"] = polish_to_egyptian(result.get("reply", ""))
                     except Exception:
                         pass
+                # Emotion tags ("[gasps]") are for the voice only: the
+                # screen, history and logs get the clean text.
+                from core.audio_tags import strip_audio_tags
+                result["reply_spoken"] = result.get("reply", "")
+                result["reply"] = strip_audio_tags(result["reply_spoken"])
                 _remember_fact(child_id, result)
                 if not chat_history:
                     cache_response(cache_key, lang, result)
@@ -294,30 +299,22 @@ def _groq_create(client, cfg, **kwargs):
 
 # ─── Anthropic Claude ──────────────────────────────────────────────────
 def _call_anthropic(user_msg, system_prompt, cfg, lang, chat_history=None):
-    if not enabled_in(cfg, "ai_anthropic"):
+    from ai import claude_client
+    if not claude_client.available(cfg):
         return None
-    api_key = cfg.get("anthropic_api_key", "").strip()
-    if not api_key:
-        return None
+    msgs = list(chat_history) if chat_history else []
+    # The API needs the conversation to open with the child; a check-in or
+    # reminder starts with Wanees speaking first.
+    if msgs and msgs[0]["role"] == "assistant":
+        msgs.insert(0, {"role": "user", "content": "(the child comes over to Wanees)"})
+    msgs.append({"role": "user", "content": user_msg})
     try:
-        import anthropic
-        client = anthropic.Anthropic(api_key=api_key)
-        # Append JSON instruction
-        prompt_full = system_prompt + "\n\nIMPORTANT: Output ONLY the JSON object, nothing else."
-        msgs = list(chat_history) if chat_history else []
-        msgs.append({"role": "user", "content": user_msg})
-        response = client.messages.create(
-            model=cfg.get("anthropic_model", "claude-3-5-haiku-20241022"),
-            max_tokens=1024,
-            system=prompt_full,
-            messages=msgs,
-        )
-        text = response.content[0].text if response.content else ""
-        return parse_wanees_response(text.strip())
-    except Exception as e:
-        if "rate" in str(e).lower() or "429" in str(e):
-            raise RateLimitError(str(e))
-        raise
+        text = claude_client.complete(
+            system_prompt + "\n\nIMPORTANT: Output ONLY the JSON object, nothing else.",
+            msgs, cfg, effort="low", max_tokens=2048)
+    except claude_client.ClaudeRateLimited as e:
+        raise RateLimitError(str(e))
+    return parse_wanees_response(text) if text else None
 
 
 # ─── OpenAI GPT ───────────────────────────────────────────────────────
@@ -552,6 +549,23 @@ def generate_text(prompt: str, system: str = "", json_mode: bool = False,
 
     for prov in chain:
         try:
+            if prov == "anthropic":
+                from ai import claude_client
+                if claude_client.available(cfg):
+                    sys_text = system or "You are a helpful assistant."
+                    if json_mode:
+                        sys_text += "\n\nReply with ONLY a JSON object, nothing else."
+                    try:
+                        # max_tokens covers Claude's thinking as well as the reply
+                        text = claude_client.complete(
+                            sys_text, [{"role": "user", "content": prompt}], cfg,
+                            effort="low", max_tokens=max(2048, max_tokens * 2))
+                    except claude_client.ClaudeRateLimited as e:
+                        raise RateLimitError(str(e))
+                    if text:
+                        return text
+                continue
+
             if prov == "groq" and cfg.get("groq_api_key") and enabled_in(cfg, "ai_groq"):
                 from groq import Groq
                 client = Groq(api_key=cfg["groq_api_key"])

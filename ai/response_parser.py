@@ -4,7 +4,7 @@ import json
 import re
 
 
-VALID_EXPRESSIONS = {"happy", "calm", "thinking", "sad", "surprised", "listening", "sleepy", "comfort"}
+VALID_EXPRESSIONS = {"excited", "happy", "calm", "thinking", "sad", "surprised", "listening", "sleepy", "comfort"}
 VALID_ACTIVITIES = {"none", "breathing", "emotion_matching", "social_story", "visual_schedule", "game", "communication_board"}
 VALID_TTS = {"soft", "normal", "very_slow"}
 

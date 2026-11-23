@@ -66,6 +66,8 @@ def build_specs():
     add("biometric",   lambda: __import__("ui.biometric_screen", fromlist=["x"]).BiometricScreen(CHILD_ID))
     add("dashboard",   lambda: __import__("ui.dashboard", fromlist=["x"]).DashboardScreen(CHILD_ID))
     add("firstthen",   lambda: __import__("ui.first_then", fromlist=["x"]).FirstThenScreen(CHILD_ID))
+    add("care",        lambda: __import__("ui.parent_care", fromlist=["x"]).ParentCareScreen(CHILD_ID, "summary"))
+    add("profilesetup",lambda: __import__("ui.child_profile", fromlist=["x"]).ChildProfileSetup(PARENT_ID))
     return specs
 
 

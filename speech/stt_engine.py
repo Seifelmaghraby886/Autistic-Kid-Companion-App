@@ -27,6 +27,140 @@ LANG_CODES = {
 }
 
 
+# ─── Listening helpers (pure, unit-tested) ────────────────────
+
+def speech_threshold(noise_floor: float) -> int:
+    """Loudness (RMS) that counts as speech, just above the room's noise.
+
+    Kept low so a soft or far-away child voice still counts: children with
+    autism often speak quietly, and a missed start means a dropped sentence.
+    """
+    return int(max(110, min(550, noise_floor * 1.8 + 50)))
+
+
+def keep_threshold(threshold: int) -> int:
+    """Once the child is talking, quieter sound still counts as talking, so
+    soft endings of words and short pauses do not cut the sentence."""
+    return int(max(80, threshold * 0.6))
+
+
+def _split_names(value: str) -> list:
+    import re
+    parts = re.split(r"[,،;؛\n/()]+|\s+(?:and|و|or|أو)\s+", value or "")
+    out = []
+    for p in parts:
+        # "a cat called Lulu" / "قطة اسمها لولو" -> the name itself
+        m = re.search(r"(?:called|named|اسمه|اسمها|اسمهم)\s+(.+)$", p.strip(), flags=re.I)
+        if m:
+            p = m.group(1)
+        p = re.sub(r"^\s*(?:e\.g\.|a|an|the|called|named|اسمه|اسمها)\s+", "", p.strip(),
+                   flags=re.I)
+        p = re.sub(r"\(?\d+\)?", "", p).strip(" .-")
+        if 1 < len(p) <= 40 and len(p.split()) <= 4:
+            out.append(p)
+    return out
+
+
+def keyterms_for(child_id) -> list:
+    """Names and words the recogniser should listen for: the robot's name,
+    the child's name, and the names the parent entered (family, pets,
+    teacher, favourite show ...). Each <= 50 characters, at most 50."""
+    terms = ["ونيس", "Wanees"]
+    if child_id:
+        try:
+            child = db.get_child(child_id) or {}
+            terms += _split_names(child.get("name", ""))
+            from core.child_questions import NAME_KEYS
+            details = db.get_child_details(child_id) or {}
+            for k in NAME_KEYS:
+                terms += _split_names(details.get(k, ""))
+        except Exception:
+            pass
+    seen, out = set(), []
+    for t in terms:
+        t = t.strip()[:50]
+        if t and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+    return out[:50]
+
+
+# Phrases Whisper invents on silence/noise (subtitle credits, YouTube outros).
+_HALLUCINATIONS = ("ترجمة نانسي قنقر", "اشتركوا في القناة", "اشترك في القناة",
+                   "شكرا للمشاهدة", "شكراً للمشاهدة", "سبحان الله وبحمده",
+                   "thanks for watching", "thank you for watching", "subscribe")
+
+
+def clean_transcript(text: str) -> str:
+    """Remove sound-event labels like (ضحك) / [music] and known
+    hallucinations; return "" when nothing real is left."""
+    import re
+    t = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", text or "")
+    low = t.lower()
+    for h in _HALLUCINATIONS:
+        if h in low:
+            low = low.replace(h, " ")
+            t = re.sub(re.escape(h), " ", t, flags=re.I)
+    t = " ".join(t.split()).strip(" .،,")
+    return t if re.search(r"\w", t) else ""
+
+
+def prepare_audio(audio_bytes: bytes, rate: int = 16000) -> bytes:
+    """Make quiet, far or bassy recordings easier to understand:
+    remove DC offset and low rumble, trim long silence at both ends
+    (keeping a small margin), then raise the level."""
+    try:
+        import numpy as np
+        x = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32)
+        if len(x) == 0:
+            return audio_bytes
+        x -= x.mean()
+        # first-order high-pass ~80 Hz: removes hum / table thumps
+        a = float(np.exp(-2 * np.pi * 80 / rate))
+        try:
+            from scipy.signal import lfilter
+            x = lfilter([1, -1], [1, -a], x).astype(np.float32)
+        except Exception:
+            y = np.empty_like(x)
+            prev_x = prev_y = 0.0
+            for i, v in enumerate(x):
+                prev_y = a * (prev_y + v - prev_x)
+                prev_x = v
+                y[i] = prev_y
+            x = y
+        # trim silence (20 ms frames), keep 0.35 s margin
+        frame = rate // 50
+        n = len(x) // frame
+        if n > 10:
+            rms = np.sqrt((x[:n * frame].reshape(n, frame) ** 2).mean(axis=1))
+            floor = np.percentile(rms, 20)
+            loud = np.where(rms > max(floor * 2.5, 60))[0]
+            if len(loud):
+                pad = int(0.35 * 50)
+                s = max(0, loud[0] - pad) * frame
+                e = min(n, loud[-1] + pad + 1) * frame
+                x = x[s:e]
+        peak = float(np.max(np.abs(x))) if len(x) else 0.0
+        if peak < 60:
+            return audio_bytes
+        gain = min(26000.0 / peak, 12.0)
+        return np.clip(x * gain, -32768, 32767).astype(np.int16).tobytes()
+    except Exception as e:
+        print(f"[Audio prepare: {e}]")
+        return audio_bytes
+
+
+def _cfg() -> dict:
+    try:
+        import json
+        from pathlib import Path
+        from core.secrets import merge_secrets
+        path = Path(__file__).resolve().parent.parent / "config" / "app_config.json"
+        return merge_secrets(json.loads(path.read_text(encoding="utf-8")))
+    except Exception:
+        return {}
+
+
 # ─── Global Whisper model cache ───────────────────────────────
 _whisper_models = {}
 
@@ -174,9 +308,10 @@ class STTWorker(QObject):
             if noise:
                 noise.sort()
                 noise_floor = noise[len(noise) // 2]            # median
-                self._silence_threshold = int(max(140, min(650, noise_floor * 2.2 + 60)))
+                self._silence_threshold = speech_threshold(noise_floor)
             else:
-                self._silence_threshold = 220
+                self._silence_threshold = 180
+            keep = keep_threshold(self._silence_threshold)
             _stt_log(f"STT calibrated: speech threshold = {self._silence_threshold}")
 
             # NOW emit listening_started — the child can speak from here
@@ -206,8 +341,10 @@ class STTWorker(QObject):
                 normalized = min(1.0, rms / 5000.0)
                 self.volume_level.emit(normalized)
 
-                # VAD: track speech vs silence
-                if rms >= self._silence_threshold:
+                # VAD: track speech vs silence. Before the child starts, a
+                # chunk must pass the speech threshold; once talking, the
+                # lower keep threshold holds on to soft word endings.
+                if rms >= (keep if had_speech else self._silence_threshold):
                     silence_chunks = 0
                     speech_chunks += 1
                     had_speech = True
@@ -226,7 +363,7 @@ class STTWorker(QObject):
                     accumulated_speech_sec = speech_chunks / chunks_per_second
                     if (silence_chunks >= silence_chunks_needed and
                             speech_duration_chunks >= min_speech_chunks and
-                            accumulated_speech_sec >= 0.5):
+                            accumulated_speech_sec >= 0.25):   # a short "آه" counts
                         self._recording = False
                         self.auto_stopped.emit()
                         break
@@ -296,9 +433,9 @@ class STTWorker(QObject):
             tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
             tmp.close()
 
-            # Normalize audio gain — boost quiet speech for better STT
+            # Clean up the recording (rumble, silence, level) for better STT
             audio_bytes = b''.join(self._frames)
-            normalized = self._normalize_audio(audio_bytes)
+            normalized = prepare_audio(audio_bytes, self._sample_rate)
 
             with wave.open(tmp.name, 'wb') as wf:
                 wf.setnchannels(1)
@@ -330,6 +467,7 @@ class STTWorker(QObject):
                     text, used = self._try_whisper(tmp.name), "whisper"
                 elif engine == "google" and google_on:
                     text, used = self._try_google(tmp.name), "google"
+                text = clean_transcript(text)
             if text:
                 _stt_log(f"STT via {used}: {text!r}")
 
@@ -356,36 +494,56 @@ class STTWorker(QObject):
     def _try_elevenlabs(self, audio_path):
         """ElevenLabs Scribe STT — excellent Egyptian Arabic. Needs an API key."""
         try:
-            import json
             from pathlib import Path
-            cfg = json.loads((Path(__file__).parent.parent / "config" /
-                              "app_config.json").read_text(encoding="utf-8"))
-            from core.secrets import merge_secrets
-            key = (merge_secrets(cfg).get("elevenlabs_api_key") or "").strip()
+            cfg = _cfg()
+            key = (cfg.get("elevenlabs_api_key") or "").strip()
             if not key:
                 return ""
             import requests
-            data = {"model_id": "scribe_v1"}
-            lc = {"ar": "ara", "en": "eng", "de": "deu"}.get(
-                self._lang.split("-")[0])
-            if lc:
-                data["language_code"] = lc
+            fields = self._scribe_fields(cfg)
             suffix = Path(audio_path).suffix.lower() or ".wav"
             mime = {".wav": "audio/wav", ".mp3": "audio/mpeg"}.get(suffix, "audio/wav")
-            with open(audio_path, "rb") as f:
-                resp = requests.post(
-                    "https://api.elevenlabs.io/v1/speech-to-text",
-                    headers={"xi-api-key": key},
-                    files={"file": (f"audio{suffix}", f, mime)},
-                    data=data, timeout=45,
-                )
-            if resp.status_code != 200:
-                _stt_log(f"ElevenLabs STT HTTP {resp.status_code} — using fallback")
+            resp = None
+            for attempt in range(2):          # one retry on a network hiccup
+                try:
+                    with open(audio_path, "rb") as f:
+                        resp = requests.post(
+                            "https://api.elevenlabs.io/v1/speech-to-text",
+                            headers={"xi-api-key": key},
+                            files={"file": (f"audio{suffix}", f, mime)},
+                            data=fields, timeout=30,
+                        )
+                except requests.RequestException as e:
+                    _stt_log(f"ElevenLabs STT network error ({e.__class__.__name__})")
+                    resp = None
+                if resp is not None and resp.status_code == 400 and any(
+                        k == "keyterms" for k, _ in fields):
+                    # a name the service did not accept: try without hints
+                    fields = [(k, v) for k, v in fields if k != "keyterms"]
+                    continue
+                if resp is not None and resp.status_code not in (429, 500, 502, 503, 504):
+                    break
+                time.sleep(0.8)
+            if resp is None or resp.status_code != 200:
+                code = resp.status_code if resp is not None else "no answer"
+                _stt_log(f"ElevenLabs STT HTTP {code} — using fallback")
                 return ""
             return (resp.json().get("text") or "").strip()
         except Exception as e:
             _stt_log(f"ElevenLabs STT failed: {e}")
             return ""
+
+    def _scribe_fields(self, cfg: dict) -> list:
+        """Form fields for Scribe. keyterms must be repeated fields, one per
+        name (a JSON list is rejected)."""
+        fields = [("model_id", cfg.get("elevenlabs_stt_model") or "scribe_v1"),
+                  ("tag_audio_events", "false")]
+        lc = {"ar": "ara", "en": "eng", "de": "deu"}.get(self._lang.split("-")[0])
+        if lc:
+            fields.append(("language_code", lc))
+        if cfg.get("stt_name_hints", True):
+            fields += [("keyterms", t) for t in keyterms_for(self._child_id)]
+        return fields
 
     def _try_whisper(self, audio_path):
         """Use cached Whisper model (loaded once) with dialect prompt."""
@@ -394,36 +552,25 @@ class STTWorker(QObject):
             if model is None:
                 return ""
 
-            # Egyptian Arabic prompt biases Whisper toward dialect
+            # A short natural Egyptian sentence (with the child's names)
+            # steers Whisper to the dialect and the right spelling of names;
+            # a long word list makes it invent words.
             lang_short = self._lang.split("-")[0]
-            initial_prompt = None
+            names = "، ".join(t for t in keyterms_for(self._child_id)
+                              if t not in ("Wanees",))[:180]
             if lang_short == "ar":
-                initial_prompt = (
-                    # Common Egyptian words
-                    "أهلا ازيك ايه الاخبار النهاردة دلوقتي بكرة امبارح "
-                    "عايز عايزة عاوز فين امتى مين ليه ازاي كام "
-                    "كده ده دي دول ذي مش آه أيوه لأ مفيش "
-                    "حاجة حاجات بتاعي بتاعك بتاعها بتاعنا "
-                    "بحب بكره بحبك بكرهك هاعمل هاكلمك هتعمل هنلعب "
-                    "حلو تمام يلا خلاص بقى كمان طب طيب ماشي صح غلط "
-                    # Things kids talk about
-                    "هوا هي انت انا احنا انتو هما اللعب اللعبة الالعاب "
-                    "العب نلعب تلعب تلعبها تلعبوا الكورة الكلب القطة "
-                    "ممكن تقدر تقدري تعرف تعرفي تحكي تحكيلي تقولي "
-                    "بابا ماما اخويا اختي صاحبي صاحبتي المدرسة البيت "
-                    "الاكل الميه العصير الشيكولاته الايس كريم "
-                    # Feelings
-                    "مبسوط زعلان خايف متضايق فرحان تعبان مبسوطة زعلانة "
-                    "ضربوني خبطوني سبوني كلموني سألوني عضوني "
-                    # Question forms
-                    "هوا انت ايه الالعاب اللي ممكن تلعبها معايا "
-                    "تحب نتكلم في ايه عايز تعمل ايه ايه رأيك"
-                )
-
+                initial_prompt = ("ده كلام طفل مصري بيتكلم مع ونيس بالعامية المصرية. "
+                                  "أنا عايز ألعب دلوقتي. النهارده روحت المدرسة. "
+                                  "أنا مبسوط، لأ أنا زعلان شوية. ")
+                if names:
+                    initial_prompt += f"أسماء: {names}."
             elif lang_short == "en":
-                # teaches Whisper the robot's name and the words children use
-                initial_prompt = ("Wanees, open games. Wanees, open the calm zone. "
-                                  "I want to play. I am sad. I am hungry. Stop. Go back.")
+                initial_prompt = ("A child talking to Wanees. I want to play. "
+                                  "I am sad. Stop. Go back. ")
+                if names:
+                    initial_prompt += f"Names: {names}."
+            else:
+                initial_prompt = f"Wanees. {names}" if names else None
 
             segments, info = model.transcribe(
                 audio_path,
@@ -431,7 +578,10 @@ class STTWorker(QObject):
                 beam_size=5,
                 best_of=5,
                 vad_filter=True,
-                vad_parameters=dict(min_silence_duration_ms=500),
+                # gentle: keep soft speech and the pauses between words
+                vad_parameters=dict(threshold=0.35, min_silence_duration_ms=900,
+                                    speech_pad_ms=400),
+                no_speech_threshold=0.6,
                 initial_prompt=initial_prompt,
                 temperature=0.0,
                 condition_on_previous_text=False,  # each turn is independent

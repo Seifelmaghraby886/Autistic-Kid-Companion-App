@@ -577,6 +577,7 @@ class VoiceMoodTests(unittest.TestCase):
         t._load_tts_config = lambda: dict(self.cfg)
         self.played, self.made, self.eleven = [], [], []
         t._play_with_pygame = lambda path: self.played.append(path)
+        t._eleven_rest_until = 0.0
 
         def edge(text, voice, rate, pitch="+0Hz"):
             self.made.append((text, voice, rate, pitch))
@@ -600,7 +601,8 @@ class VoiceMoodTests(unittest.TestCase):
         t = self.t
         self.assertEqual(t.mood_for("excited"), "excited")
         self.assertEqual(t.mood_for("happy"), "happy")
-        self.assertEqual(t.mood_for("sad"), "comfort")
+        self.assertEqual(t.mood_for("sad"), "sad")
+        self.assertEqual(t.mood_for("surprised"), "surprised")
         self.assertEqual(t.mood_for("whatever"), "calm")
         self.assertEqual(t._shift_rate("-15%", 12), "-3%")
         self.assertEqual(t._shift_rate("+0%", -5), "-5%")
@@ -621,15 +623,50 @@ class VoiceMoodTests(unittest.TestCase):
         self.assertEqual(rate_pitch[2], ("-30%", "+0Hz", False))        # slow speech stays even
         self.assertEqual(rate_pitch[3], ("-15%", "+0Hz", False))        # lively voice off
 
-    def test_live_speech_never_spends_the_elevenlabs_allowance(self):
+    def test_live_speech_uses_elevenlabs_when_its_switch_is_on(self):
+        t = self.t
+        t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
+        self.assertEqual(self.eleven, [("[cheerfully] hello there", "eleven_v3", "V1")])
+        self.assertEqual(self.made, [])
+        t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
+        self.assertEqual(len(self.eleven), 1)                           # second time: from disk
+
+    def test_the_ai_sound_tag_is_acted_by_elevenlabs_and_never_read_by_the_free_voice(self):
+        t = self.t
+        t._do_speak("You came back", "en-US-AndrewNeural", "-9%", "+12Hz", "surprised", True,
+                    "[gasps] You came back")
+        self.assertEqual(self.eleven, [("[gasps] You came back", "eleven_v3", "V1")])
+        self.cfg["tts_preferred"] = "edge"
+        t._do_speak("You came back again", "en-US-AndrewNeural", "-9%", "+12Hz", "surprised", True,
+                    "[gasps] You came back again")
+        self.assertEqual(self.made[0][0], "You came back again")
+
+    def test_lively_voice_off_uses_the_plain_model(self):
+        t = self.t
+        t._do_speak("hello there", "en-US-AndrewNeural", "-15%", "+0Hz", None, False)
+        self.assertEqual(self.eleven, [("hello there", None, "V1")])
+
+    def test_edge_preference_keeps_live_speech_on_the_free_voice(self):
+        self.cfg["tts_preferred"] = "edge"
         t = self.t
         t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
         self.assertEqual(self.eleven, [])
         self.assertEqual(self.made, [("hello there", "en-US-AndrewNeural", "-9%", "+8Hz")])
-        t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
-        self.assertEqual(len(self.made), 1)                             # second time: from disk
+
+    def test_quota_error_rests_elevenlabs_and_the_free_voice_answers(self):
+        t = self.t
+
+        def out_of_quota(text, key, cfg, stability=0.55):
+            self.eleven.append(text)
+            raise RuntimeError("ElevenLabs HTTP 402: quota exceeded")
+        t._generate_elevenlabs_mp3 = out_of_quota
+        t._do_speak("first line", "en-US-AndrewNeural", "-9%")
+        t._do_speak("second line", "en-US-AndrewNeural", "-9%")
+        self.assertEqual(self.eleven, ["first line"])                   # not retried
+        self.assertEqual([m[0] for m in self.made], ["first line", "second line"])
 
     def test_a_plain_cached_phrase_is_used_rather_than_waiting(self):
+        self.cfg["tts_preferred"] = "edge"
         t = self.t
         t._do_speak("offline line", "ar-EG-ShakirNeural", "-15%")      # the pre-generated set
         self.assertEqual(len(self.made), 1)
@@ -651,6 +688,237 @@ class VoiceMoodTests(unittest.TestCase):
         self.cfg["elevenlabs_voice_id"] = "V2"                           # another voice: no stale take
         t._do_speak("Amazing! You did it!", "en-US-AndrewNeural", "-3%", "+16Hz", "excited", True)
         self.assertEqual(len(self.made), 2)
+
+
+class VoiceEmotionTests(unittest.TestCase):
+    """Emotion tags reach the voice but never the screen."""
+
+    def test_tags_are_stripped_but_arabic_brackets_are_kept(self):
+        from core.audio_tags import strip_audio_tags
+        self.assertEqual(strip_audio_tags("[gasps] Wow! [laughs] So fun."), "Wow! So fun.")
+        self.assertEqual(strip_audio_tags("[excited] أهلاً [يا بطل]"), "أهلاً [يا بطل]")
+
+    def test_excited_face_is_accepted(self):
+        from ai.response_parser import parse_wanees_response
+        self.assertEqual(parse_wanees_response('{"reply":"hi","face_expression":"excited"}')
+                         ["face_expression"], "excited")
+
+    def test_prompt_offers_tags_only_when_the_lively_voice_is_on(self):
+        from ai.prompt_builder import build_system_prompt
+        cid = make_child("en", "Tala")
+        args = lambda: (db.get_child(cid), db.get_child_preferences(cid), db.get_ai_memory(cid),
+                        "calm", "home", "none")
+        self.assertIn("[gasps]", build_system_prompt(*args()))
+        db.update_robot_prefs(cid, expressive_voice=False)
+        self.assertNotIn("[gasps]", build_system_prompt(*args()))
+
+
+class CompanionTests(unittest.TestCase):
+    """Reminders before an appointment, the follow-up after, daily check-ins."""
+
+    def setUp(self):
+        from datetime import datetime
+        self.cid = make_child("en", "Rami")
+        db.update_robot_prefs(self.cid, checkins_enabled=False)
+        self.day = "2030-03-04"
+        self.at = lambda hm: datetime.fromisoformat(f"{self.day}T{hm}")
+
+    def kinds(self, hm):
+        from core.companion import due_actions
+        return [a["kind"] for a in due_actions(self.cid, self.at(hm))]
+
+    def test_reminds_once_before_and_asks_once_after(self):
+        from core.companion import due_actions, mark_delivered
+        rid = db.add_reminder(self.cid, "the dentist", f"{self.day}T18:00",
+                              remind_before_min=30, ask_after_min=60)
+        self.assertEqual(self.kinds("17:00"), [])
+        actions = due_actions(self.cid, self.at("17:30"))
+        self.assertEqual([a["kind"] for a in actions], ["reminder"])
+        self.assertIn("6 o'clock", actions[0]["text"])
+        mark_delivered(self.cid, actions[0], self.at("17:30"))
+        self.assertEqual(self.kinds("17:50"), [])
+        follow = due_actions(self.cid, self.at("19:05"))
+        self.assertEqual([a["kind"] for a in follow], ["followup"])
+        mark_delivered(self.cid, follow[0], self.at("19:05"))("It was okay")
+        self.assertEqual(db.get_reminder(rid)["outcome"], "It was okay")
+        self.assertEqual(self.kinds("19:30"), [])
+
+    def test_morning_checkin_mentions_todays_appointment_once(self):
+        from core.companion import due_actions, mark_delivered
+        db.update_robot_prefs(self.cid, checkins_enabled=True, morning_checkin="08:00")
+        db.add_reminder(self.cid, "swimming", f"{self.day}T16:00")
+        actions = due_actions(self.cid, self.at("08:30"))
+        self.assertEqual(actions[0]["kind"], "checkin")
+        self.assertIn("swimming at 4 o'clock", actions[0]["text"])
+        mark_delivered(self.cid, actions[0], self.at("08:30"))("School then swimming")
+        self.assertNotIn("checkin", self.kinds("09:00"))
+        self.assertEqual(db.get_checkins(self.cid, self.day)[0]["answer"], "School then swimming")
+
+    def test_weekly_reminder_moves_to_next_week(self):
+        from core.companion import roll_repeating
+        rid = db.add_reminder(self.cid, "speech therapy", f"{self.day}T10:00", repeat="weekly")
+        roll_repeating(self.cid, self.at("23:00"))
+        self.assertEqual(db.get_reminder(rid)["due_at"], "2030-03-11T10:00")
+
+    def test_parent_answers_reach_the_prompt(self):
+        from ai.prompt_builder import build_system_prompt
+        db.set_child_details(self.cid, {"pets": "a dog called Max", "avoid": "the hospital"})
+        p = build_system_prompt(db.get_child(self.cid), db.get_child_preferences(self.cid),
+                                db.get_ai_memory(self.cid), "calm", "home", "none")
+        self.assertIn("a dog called Max", p)
+        self.assertIn("NEVER mention or say: the hospital", p)
+
+    def test_summary_without_ai_still_reports_the_day(self):
+        from core import daily_summary
+        from datetime import date
+        db.update_robot_prefs(self.cid, cloud_ai_enabled=False)
+        db.log_chat(self.cid, "I drew a train", "That sounds nice.")
+        text = daily_summary.write_summary(self.cid, date.today().isoformat())
+        self.assertIn("I drew a train", text)
+        self.assertEqual(db.get_daily_summary(self.cid, date.today().isoformat())["source"], "plain")
+
+
+class ListeningTests(unittest.TestCase):
+    """Speech-to-text helpers: sensitivity, name hints, transcript cleanup."""
+
+    def test_soft_voice_counts_as_speech(self):
+        from speech.stt_engine import speech_threshold, keep_threshold
+        self.assertLessEqual(speech_threshold(30), 120)        # quiet room: very sensitive
+        self.assertLessEqual(speech_threshold(1000), 550)      # noisy room: capped
+        self.assertLess(keep_threshold(speech_threshold(30)), speech_threshold(30))
+
+    def test_name_hints_come_from_the_parent(self):
+        from speech.stt_engine import keyterms_for
+        cid = make_child(name="Seif")
+        db.set_child_details(cid, {"pets": "a cat called Lulu",
+                                   "siblings": "Lina (4), Omar (10)",
+                                   "teacher": "مس سارة", "fav_show": "Bluey"})
+        terms = keyterms_for(cid)
+        for t in ("ونيس", "Seif", "Lulu", "Lina", "Omar", "مس سارة", "Bluey"):
+            self.assertIn(t, terms)
+        self.assertTrue(all(len(t) <= 50 for t in terms))
+        self.assertLessEqual(len(terms), 50)
+
+    def test_scribe_request_sends_each_name_as_its_own_field(self):
+        from speech import stt_engine
+        w = stt_engine.STTWorker.__new__(stt_engine.STTWorker)
+        w._lang, w._child_id = "ar-EG", make_child(name="Mariam")
+        fields = w._scribe_fields({})
+        self.assertIn(("model_id", "scribe_v1"), fields)
+        self.assertIn(("tag_audio_events", "false"), fields)
+        self.assertIn(("language_code", "ara"), fields)
+        self.assertIn(("keyterms", "Mariam"), fields)
+        self.assertIn(("model_id", "scribe_v2"),
+                      w._scribe_fields({"elevenlabs_stt_model": "scribe_v2"}))
+        self.assertNotIn("keyterms", [k for k, _ in w._scribe_fields({"stt_name_hints": False})])
+
+    def test_transcript_cleanup(self):
+        from speech.stt_engine import clean_transcript
+        self.assertEqual(clean_transcript("(ضحك) أنا عايز ألعب"), "أنا عايز ألعب")
+        self.assertEqual(clean_transcript("[music]"), "")
+        self.assertEqual(clean_transcript("ترجمة نانسي قنقر"), "")
+        self.assertEqual(clean_transcript("Thanks for watching!"), "")
+
+    def test_audio_is_trimmed_and_raised(self):
+        import numpy as np
+        from speech.stt_engine import prepare_audio
+        rate = 16000
+        quiet = np.zeros(rate * 3, dtype=np.float32)
+        t = np.arange(rate) / rate
+        quiet[rate:2 * rate] = 400 * np.sin(2 * np.pi * 300 * t)   # 1 s of soft "speech"
+        out = np.frombuffer(prepare_audio(quiet.astype(np.int16).tobytes(), rate), np.int16)
+        self.assertLess(len(out), len(quiet))                       # long silence trimmed
+        self.assertGreater(np.abs(out).max(), 3000)                 # soft voice made louder
+
+
+class ParentQuestionTests(unittest.TestCase):
+    def test_every_favourite_is_its_own_question(self):
+        from core.child_questions import QUESTION_KEYS
+        for k in ("fav_game", "fav_song", "fav_food", "fav_show", "fav_toy",
+                  "fav_color", "fav_animal", "mother", "father", "teacher", "bedtime"):
+            self.assertIn(k, QUESTION_KEYS)
+        self.assertEqual(len(QUESTION_KEYS), len(set(QUESTION_KEYS)))
+
+    def test_old_answers_are_still_shown_and_used(self):
+        from core.child_questions import QUESTION_KEYS, describe_for_prompt
+        for old in ("nickname", "family", "pets", "school", "therapy", "interests",
+                    "favorites", "dislikes", "sensory", "meltdown_signs", "calming",
+                    "communication", "routine", "goals", "praise", "avoid", "health"):
+            self.assertIn(old, QUESTION_KEYS)
+        text = describe_for_prompt({"fav_song": "Baby Shark", "favorites": "bubbles"})
+        self.assertIn("Favourite song: Baby Shark", text)
+        self.assertIn("bubbles", text)
+
+    def test_form_round_trip(self):
+        from PySide6.QtWidgets import QApplication
+        QApplication.instance() or QApplication([])
+        from ui.child_details_form import ChildDetailsForm
+        f = ChildDetailsForm()
+        f.set_answers({"fav_game": "hide and seek", "calming": "slow breaths\ncounting"})
+        a = f.answers()
+        self.assertEqual(a["fav_game"], "hide and seek")
+        self.assertEqual(a["calming"], "slow breaths\ncounting")
+
+
+class ThemeTests(unittest.TestCase):
+    def setUp(self):
+        from PySide6.QtWidgets import QApplication
+        self.app = QApplication.instance() or QApplication([])
+
+    def tearDown(self):
+        from ui import theme
+        theme.uninstall()
+
+    def test_fonts_scale_and_colours_swap(self):
+        from ui.theme import transform
+        css = "QLabel { font-size: 14px; color: #00bfa8; border: 1px solid rgba(0,191,168,0.2); }"
+        self.assertIn("font-size: 14px", transform(css, {}, 1.0))
+        self.assertIn("font-size: 16px", transform(css, {}, 1.12))
+        out = transform(css, {"primary": "#2F80ED"}, 1.0)
+        self.assertIn("#2F80ED", out)
+        self.assertIn("rgba(47,128,237,0.2)", out)
+        self.assertNotIn("#00bfa8", out.lower())
+
+    def test_bad_colours_are_ignored(self):
+        from ui.theme import clean_theme
+        self.assertEqual(clean_theme({"primary": "red", "nope": "#000000",
+                                      "text": "#112233"}), {"text": "#112233"})
+
+    def test_live_change_and_reset(self):
+        from unittest import mock
+        from PySide6.QtWidgets import QLabel
+        from ui import theme
+        with mock.patch.object(theme, "saved_settings", return_value=({}, 1.0)):
+            theme.install()
+        lbl = QLabel()
+        lbl.setStyleSheet("font-size: 20px; color: #00BFA8;")
+        theme.apply({"primary": "#3BA776"}, 1.25)
+        self.assertIn("font-size: 25px", lbl.styleSheet() and
+                      QLabel.__mro__[0]._wanees_orig_get(lbl))
+        self.assertIn("#3BA776", QLabel._wanees_orig_get(lbl))
+        self.assertEqual(lbl.styleSheet(), "font-size: 20px; color: #00BFA8;")  # original kept
+        lbl.setStyleSheet(lbl.styleSheet() + " padding: 2px;")                  # no double scaling
+        self.assertIn("font-size: 25px", QLabel._wanees_orig_get(lbl))
+        theme.apply({}, 1.0)
+        self.assertIn("font-size: 20px; color: #00BFA8", QLabel._wanees_orig_get(lbl))
+
+    def test_parent_screen_saves_and_resets(self):
+        from unittest import mock
+        from ui import theme
+        with mock.patch.object(theme, "saved_settings", return_value=({}, 1.0)):
+            theme.install()
+        from ui.look_settings import LookSettings
+        with mock.patch.object(theme, "save_settings", return_value=True) as save, \
+                mock.patch.object(theme, "reset_settings", return_value=True) as reset:
+            w = LookSettings()
+            w.set_theme(theme.PRESETS["Ocean blue"])
+            self.assertEqual(theme.current()[0]["primary"], "#2F80ED")
+            w.set_scale(1.25)
+            self.assertEqual(theme.current()[1], 1.25)
+            self.assertTrue(save.called)
+            w.reset()
+            self.assertEqual(theme.current(), ({}, theme.DEFAULT_SCALE))
+            reset.assert_called_once()
 
 
 if __name__ == "__main__":
