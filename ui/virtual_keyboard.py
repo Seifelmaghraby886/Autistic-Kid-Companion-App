@@ -59,10 +59,10 @@ class VirtualKeyboard(QWidget):
     @staticmethod
     def _style(kind="char"):
         if kind == "char":
-            return ("QPushButton { background: #EEF3FB; color: #1A2432;"
+            return ("QPushButton { background: #EEF3FB; color: #23263A;"
                     " border: none; border-radius: 9px; font-size: 19px;"
                     " font-weight: 600; }"
-                    "QPushButton:pressed { background: #00E5FF; }")
+                    "QPushButton:pressed { background: #5CC8F2; }")
         if kind == "accent":
             return (f"QPushButton {{ background: {COLORS['teal']}; color: white;"
                     " border: none; border-radius: 9px; font-size: 15px;"
@@ -71,7 +71,7 @@ class VirtualKeyboard(QWidget):
         return ("QPushButton { background: rgba(255,255,255,0.16); color: white;"
                 " border: none; border-radius: 9px; font-size: 15px;"
                 " font-weight: 700; }"
-                "QPushButton:pressed { background: rgba(0,229,255,0.5); }")
+                "QPushButton:pressed { background: rgba(92,200,242,0.5); }")
 
     def _key(self, label, slot, kind="char", stretch=1):
         b = QPushButton(label)

@@ -98,6 +98,7 @@ ELEVEN_MOOD_TAG = {
     "sad":       "[sad]",
 }
 EXPRESSIVE_MODEL = "eleven_v3"
+LIVE_MODEL = "eleven_turbo_v2_5"     # fast enough for a conversation
 
 
 def mood_for(expression: str) -> str:
@@ -317,10 +318,13 @@ def _do_speak(text, voice, rate, pitch="+0Hz", mood=None, acted=False, tagged=No
                          and tts_pref != "edge" and not _eleven_resting())
         cache_voice = ("eleven:" + (cfg.get("elevenlabs_voice_id") or "default")
                        if eleven_on else voice)
-        # With the lively voice on, ElevenLabs acts the line out (v3 model):
-        # the mood becomes a leading tag, and tags the AI wrote stay in.
-        eleven_text, eleven_cfg = text, cfg
-        if eleven_on and acted:
+        # Live replies use the fast model (Turbo v2.5 answers in under a
+        # second; the acting v3 model takes 4-10 s, far too long for a child
+        # waiting for an answer). Acting live is an opt-in ("live_acting");
+        # fixed phrases still get v3 acting from the pre-recorded takes above.
+        eleven_text = text
+        eleven_cfg = dict(cfg, elevenlabs_model=cfg.get("elevenlabs_live_model", LIVE_MODEL))
+        if eleven_on and acted and cfg.get("live_acting", False):
             tagged = tagged or text
             lead = ELEVEN_MOOD_TAG.get(mood, "") if mood else ""
             eleven_text = tagged if tagged.lstrip().startswith("[") else f"{lead} {tagged}".strip()
@@ -509,7 +513,7 @@ def _generate_elevenlabs_mp3(text, api_key, cfg, stability=0.55):
                 "use_speaker_boost": True,
             },
         },
-        timeout=30,
+        timeout=12,
     )
     if resp.status_code != 200:
         raise RuntimeError(f"ElevenLabs HTTP {resp.status_code}: {resp.text[:120]}")

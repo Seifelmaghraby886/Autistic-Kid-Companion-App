@@ -23,7 +23,7 @@ core.interaction.InteractionController, what is said by ConversationEngine.
 """
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QFont, QColor, QPainter, QPen
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar,
                                QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -32,8 +32,9 @@ from aac import store
 from aac import vocabulary as vocab
 from ui.robot_face import RobotFace
 from ui.styles import COLORS
+from ui.kid_ui import Bubble, KidTile, StarCounter
 
-INK = "#243B53"
+INK = COLORS["text"]
 HOME_RETURN_MS = 20000          # the card row goes back to home after this idle time
 
 _T = {
@@ -55,53 +56,43 @@ _T = {
 }
 
 
-class AACCardButton(QPushButton):
-    """One large picture card: an emoji above a short label."""
-
-    chosen = Signal(str)
+class AACCardButton(KidTile):
+    """One large picture card: the picture in a white circle above a short word."""
 
     def __init__(self, key, emoji, label, color, parent=None):
-        super().__init__(parent)
-        self.key = key
+        super().__init__(key, emoji, label, color, strong=True, parent=parent)
         self.custom = None
-        self._color = color
-        self.setCursor(Qt.PointingHandCursor)
-        self.setFocusPolicy(Qt.NoFocus)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setMinimumSize(120, 118)
-        self.setMaximumWidth(280)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(8, 10, 8, 10)
-        lay.setSpacing(4)
-        self._emoji = QLabel(emoji)
-        self._emoji.setAlignment(Qt.AlignCenter)
-        self._label = QLabel(label)
-        self._label.setAlignment(Qt.AlignCenter)
-        self._label.setWordWrap(True)
-        for w in (self._emoji, self._label):
-            w.setAttribute(Qt.WA_TransparentForMouseEvents)
-            lay.addWidget(w)
-        self.set_highlight(False)
-        self.clicked.connect(lambda: self.chosen.emit(self.key))
+        self.setMaximumWidth(260)
 
-    def label_text(self) -> str:
-        return self._label.text()
 
-    def set_highlight(self, on: bool):
-        """Thick border while the scan menu is reading this card aloud."""
-        width = 6 if on else 3
-        bg = "#FFF8E1" if on else "#FFFFFF"
-        self.setStyleSheet(f"""
-            QPushButton {{
-                background: {bg}; border: {width}px solid {self._color};
-                border-radius: 24px;
-            }}
-            QPushButton:pressed {{ background: #E6F3F5; }}
-        """)
-        self._emoji.setStyleSheet("font-size: 46px; background: transparent; border: none;")
-        self._label.setStyleSheet(
-            f"font-size: 19px; font-weight: 700; color: {INK};"
-            f"background: transparent; border: none;")
+SHELF_H = 250
+# the design's colour for each home card
+HOME_COLORS = {"feelings": "sun", "needs": "mint", "play": "lilac", "help": "sand"}
+STRIP_H = 190          # room for a 3-line speech bubble + the 'you said' line
+
+
+class WaveShelf(QFrame):
+    """Cream shelf with a wavy, outlined top edge (the face shows above the wave)."""
+
+    def paintEvent(self, _e):
+        from PySide6.QtGui import QPainterPath
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w, h = self.width(), self.height()
+        path = QPainterPath()
+        top = 26.0
+        path.moveTo(0, top)
+        step = w / 8.0
+        for i in range(8):
+            x0 = i * step
+            path.quadTo(x0 + step / 2, top + (-22 if i % 2 == 0 else 22), x0 + step, top)
+        path.lineTo(w, h + 4)
+        path.lineTo(0, h + 4)
+        path.closeSubpath()
+        p.setPen(QPen(QColor(INK), 4))
+        p.setBrush(QColor(COLORS["bg"]))
+        p.drawPath(path)
+        p.end()
 
 
 class HoldButton(QWidget):
@@ -140,9 +131,11 @@ class HoldButton(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(36, 59, 83, 28))
+        p.setPen(QPen(QColor(INK), 3))
+        p.setBrush(QColor(255, 255, 255, 190))
         p.drawEllipse(10, 10, 44, 44)
-        p.setBrush(QColor(36, 59, 83, 120))
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(INK))
         for i in range(3):
             p.drawEllipse(21 + i * 9, 30, 5, 5)
         if self._progress > 0:
@@ -175,7 +168,7 @@ class WaneesShell(QWidget):
             interaction = InteractionController(child_id, engine, parent=self)
         self.interaction = interaction
 
-        self.setStyleSheet("background: #DDEBF2;")
+        self.setStyleSheet("background: #FBF2E6;")
         if self._lang == "ar":
             self.setLayoutDirection(Qt.RightToLeft)
         self._home_timer = QTimer(self)        # must exist before the row is built
@@ -214,55 +207,53 @@ class WaneesShell(QWidget):
 
         self._presence = QLabel("", self._face)
         self._presence.setFixedSize(16, 16)
-        self._presence.setStyleSheet("background: rgba(36,59,83,0.18); border-radius: 8px;")
+        self._presence.setStyleSheet("background: rgba(255,255,255,0.55); border-radius: 8px;")
+        self._stars = StarCounter(self.child_id, self._clang, self._face)
 
         self._banner = QLabel("", self._face)
         self._banner.setAlignment(Qt.AlignCenter)
         self._banner.setStyleSheet(
-            f"background: #FFF3D6; color: {INK}; border: 3px solid #F0B040;"
-            f"border-radius: 22px; font-size: 24px; font-weight: 800; padding: 12px 28px;")
+            f"background: {COLORS['sun']}; color: {INK}; border: 4px solid {INK};"
+            f" border-bottom: 10px solid {INK}; border-radius: 28px; font-size: 28px;"
+            " font-weight: 800; padding: 12px 32px;")
         self._banner.hide()
         self._banner_timer = QTimer(self)
         self._banner_timer.setSingleShot(True)
         self._banner_timer.timeout.connect(self._banner.hide)
 
-        # caption strip: Wanees's words, and what he heard
-        strip = QFrame()
-        strip.setStyleSheet("background: #DDEBF2;")
+        # caption: Wanees's words in a speech bubble, and what he heard
+        strip = QFrame(self._face)              # floats on the face plate
+        strip.setStyleSheet("background: transparent;")
+        self._strip = strip
         sl = QVBoxLayout(strip)
-        sl.setContentsMargins(40, 0, 40, 8)
-        sl.setSpacing(2)
-        self._reply = QLabel(self._tr("hello"))
-        self._reply.setAlignment(Qt.AlignCenter)
-        self._reply.setWordWrap(True)
-        self._reply.setMinimumHeight(64)
-        self._reply.setStyleSheet(
-            f"font-size: 27px; font-weight: 700; color: {INK}; background: transparent;")
+        sl.setContentsMargins(60, 0, 60, 4)
+        sl.addStretch(1)
+        sl.setSpacing(6)
+        self._bubble = Bubble(self._tr("hello"), size=38)
+        self._bubble.setMaximumWidth(980)
+        self._reply = self._bubble.label
         self._heard = QLabel("")
         self._heard.setAlignment(Qt.AlignCenter)
         self._heard.setStyleSheet(
-            "font-size: 15px; color: #5A6F8A; background: transparent;")
+            f"font-size: 18px; font-weight: 700; color: {INK}; background: transparent;")
         self._mic_bar = QProgressBar()
         self._mic_bar.setRange(0, 100)
         self._mic_bar.setTextVisible(False)
-        self._mic_bar.setFixedSize(220, 6)
+        self._mic_bar.setFixedSize(240, 10)
         self._mic_bar.setStyleSheet(
-            "QProgressBar { background: rgba(36,59,83,0.10); border: none; border-radius: 3px; }"
-            f"QProgressBar::chunk {{ background: {COLORS['teal']}; border-radius: 3px; }}")
+            f"QProgressBar {{ background: white; border: 2px solid {INK}; border-radius: 5px; }}"
+            f"QProgressBar::chunk {{ background: {COLORS['sun']}; border-radius: 3px; }}")
         self._mic_bar.setVisible(False)
-        sl.addWidget(self._reply)
+        sl.addWidget(self._bubble, alignment=Qt.AlignHCenter)
         sl.addWidget(self._heard)
         sl.addWidget(self._mic_bar, alignment=Qt.AlignHCenter)
-        root.addWidget(strip)
-
-        # the AAC row
-        self._row_frame = QFrame()
-        self._row_frame.setFixedHeight(176)
-        self._row_frame.setStyleSheet("background: #CFE0E8;")
+        # the card shelf: a cream shelf with a wavy top, floating on the face
+        self._row_frame = WaveShelf(self._face)
+        self._row_frame.setFixedHeight(SHELF_H)
         self._row = QHBoxLayout(self._row_frame)
-        self._row.setContentsMargins(26, 14, 26, 18)
-        self._row.setSpacing(16)
-        root.addWidget(self._row_frame)
+        self._row.setContentsMargins(30, 44, 30, 26)
+        self._row.setSpacing(18)
+        self._face.bottom_reserve = SHELF_H + STRIP_H - 60
 
         self._comfort_card = self._build_comfort_card()
         self._comfort_card.hide()
@@ -318,7 +309,7 @@ class WaneesShell(QWidget):
         return [b.key for b in self._cards]
 
     def _nav_card(self, key, emoji):
-        return {"key": f"_{key}", "emoji": emoji, "label": self._tr(key), "color": "#8A9CB8"}
+        return {"key": f"_{key}", "emoji": emoji, "label": self._tr(key), "color": "#8C8FA6"}
 
     def show_home_row(self):
         self._mode, self._category, self._page = "home", None, 0
@@ -326,12 +317,13 @@ class WaneesShell(QWidget):
         quiet = self.interaction._states.is_quiet()
         first = ({"key": "_ready", "emoji": "👋", "label": self._tr("ready"), "color": "#4CAF90"}
                  if quiet else store.card_dict("break", self._clang))
+        first = dict(first, color="mint" if quiet else "coral")
         cards = [first]
         for key, emoji, labels, color in vocab.CATEGORIES:
             cards.append({"key": f"_cat:{key}", "emoji": emoji,
-                          "label": vocab.text(labels, self._clang), "color": color})
-        cards.append({"key": "_talk", "emoji": "🎙", "label": self._tr("talk"),
-                      "color": COLORS["teal_deep"]})
+                          "label": vocab.text(labels, self._clang),
+                          "color": HOME_COLORS.get(key, color)})
+        cards.append({"key": "_talk", "emoji": "🎙", "label": self._tr("talk"), "color": "sky"})
         self._set_row(cards)
 
     def show_category(self, category, page=0):
@@ -390,10 +382,10 @@ class WaneesShell(QWidget):
     # ── what the interaction layer reports ───────────────────────────
     def _on_child_said(self, text):
         if text:
-            self._heard.setText(self._tr("you_said") + text)
+            self._show_heard(text)
 
     def _on_card_reply(self, text, expression):
-        self._reply.setText(text)
+        self._say_words(text)
         self._face.set_expression(expression)
 
     def _on_parent_needed(self, _message):
@@ -434,18 +426,18 @@ class WaneesShell(QWidget):
     def _on_reply(self, resp):
         if not isinstance(resp, dict):
             return
-        self._reply.setText(resp.get("reply", ""))
+        self._say_words(resp.get("reply", ""))
         self._face.set_expression(resp.get("face_expression", "calm"))
 
     def _on_user_said(self, text):
         if text:
-            self._heard.setText(self._tr("you_said") + text)
+            self._show_heard(text)
 
     def _on_volume(self, level):
         self._mic_bar.setValue(int(max(0.0, min(1.0, level)) * 100))
 
     def _on_listen_error(self, msg):
-        self._reply.setText(self._tr("mic_off" if msg == "microphone_off" else "no_mic"))
+        self._say_words(self._tr("mic_off" if msg == "microphone_off" else "no_mic"))
         self._face.set_expression("confused")
 
     def _on_emotion(self, emotion):
@@ -461,7 +453,7 @@ class WaneesShell(QWidget):
 
     # ── camera presence + gestures ───────────────────────────────────
     def set_presence(self, present: bool):
-        col = "#00D9A0" if present else "rgba(36,59,83,0.18)"
+        col = "#4CC47A" if present else "rgba(36,59,83,0.18)"
         self._presence.setStyleSheet(f"background: {col}; border-radius: 8px;")
 
     def on_gesture(self, gesture: str):
@@ -512,10 +504,10 @@ class WaneesShell(QWidget):
     def _build_comfort_card(self):
         card = QFrame(self)
         card.setObjectName("comfortCard")
-        card.setFixedSize(560, 300)
+        card.setFixedSize(600, 360)
         card.setStyleSheet(
-            "QFrame#comfortCard { background: #FFFFFF; border: 4px solid #6B9FD4;"
-            " border-radius: 30px; }")
+            f"QFrame#comfortCard {{ background: #FFFFFF; border: 4px solid {INK};"
+            f" border-bottom: 12px solid {INK}; border-radius: 34px; }}")
         v = QVBoxLayout(card)
         v.setContentsMargins(30, 24, 30, 24)
         v.setSpacing(16)
@@ -523,7 +515,7 @@ class WaneesShell(QWidget):
         self._comfort_msg.setWordWrap(True)
         self._comfort_msg.setAlignment(Qt.AlignCenter)
         self._comfort_msg.setStyleSheet(
-            f"font-size: 24px; font-weight: 700; color: {INK}; background: transparent; border: none;")
+            f"font-size: 27px; font-weight: 800; color: {INK}; background: transparent; border: none;")
         v.addWidget(self._comfort_msg)
         row = QHBoxLayout()
         row.setSpacing(16)
@@ -555,16 +547,71 @@ class WaneesShell(QWidget):
         self._comfort_card.hide()
         self._face.set_expression("calm")
 
+    # ── the speech bubble ────────────────────────────────────────────
+    def _say_words(self, text):
+        """Show Wanees's words. Every word must be visible: the bubble wraps
+        onto up to 3 lines, and the text gets smaller only when it has to."""
+        from PySide6.QtCore import QRect
+        from PySide6.QtGui import QFontMetrics
+        text = (text or "").strip()
+        self._words = text
+        width = max(300, min(self._face.width() - 120, 1100)) - 80
+        try:
+            from ui import theme
+            scale = theme.current()[1] if theme._state["installed"] else 1.0
+        except Exception:
+            scale = 1.0
+        size = 22
+        for size in (38, 34, 31, 28, 25, 22):
+            f = QFont(self._reply.font())
+            f.setPixelSize(round(size * scale))
+            f.setBold(True)
+            r = QFontMetrics(f).boundingRect(QRect(0, 0, width, 2000), Qt.TextWordWrap, text)
+            if r.height() <= QFontMetrics(f).lineSpacing() * 3 + 2 and r.height() <= 128:
+                break
+        self._reply.setStyleSheet(f"font-size: {size}px; font-weight: 800; color: {INK};"
+                                  " background: transparent; border: none;")
+        self._reply.setText(text)
+        self._reply.ensurePolished()
+        # size the bubble to its text: as wide as needed (up to `width`),
+        # and exactly as tall as the wrapped lines
+        fm = QFontMetrics(self._reply.font())
+        natural = fm.horizontalAdvance(text) + 12
+        inner = max(160, min(width, natural))
+        self._reply.setFixedWidth(inner)
+        self._reply.setFixedHeight(max(46, self._reply.heightForWidth(inner) + 6))
+        self._bubble.setMaximumWidth(inner + 80)
+        self._place_overlays()
+
+    def _show_heard(self, text):
+        """What Wanees heard, on one line (shortened with … when long)."""
+        from PySide6.QtGui import QFontMetrics
+        full = self._tr("you_said") + (text or "")
+        fm = QFontMetrics(self._heard.font())
+        self._heard.setToolTip(full)
+        self._heard.setText(fm.elidedText(full, Qt.ElideLeft if self._lang == "ar" else Qt.ElideRight,
+                                          max(200, self._face.width() - 160)))
+
     # ── helpers ──────────────────────────────────────────────────────
     def _tr(self, key):
         entry = _T.get(key, {})
         return entry.get(self._clang, entry.get("en", key))
 
     def _place_overlays(self):
-        fw = self._face.width()
         rtl = self._lang == "ar"
-        self._parent_btn.move(8 if rtl else fw - 72, 8)
-        self._presence.move(fw - 34 if rtl else 18, 22)
+        fw = self._face.width()
+        fh = self._face.height()
+        self._row_frame.setGeometry(0, fh - SHELF_H, fw, SHELF_H)
+        # the caption grows upward with the text, so no word is ever cut off
+        text_h = self._reply.height() if self._reply.text() else 40
+        strip_h = max(STRIP_H, text_h + 30 + 34 + 30)
+        self._strip.setGeometry(0, fh - SHELF_H + 6 - strip_h, fw, strip_h)
+        self._stars.adjustSize()
+        self._stars.move(24 if not rtl else fw - self._stars.width() - 24, 22)
+        self._strip.raise_()
+        rtl = self._lang == "ar"
+        self._parent_btn.move(14 if rtl else fw - 78, 14)
+        self._presence.move(fw // 2 - 8, 14)
         self._banner.move(max(0, (fw - self._banner.width()) // 2), 24)
         cw, ch = self._comfort_card.width(), self._comfort_card.height()
         self._comfort_card.move(max(0, (self.width() - cw) // 2),

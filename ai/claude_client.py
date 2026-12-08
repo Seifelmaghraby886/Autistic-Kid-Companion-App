@@ -5,7 +5,7 @@ One function, `complete()`, used by the live conversation, every
 daily summary. Returns None when Claude is switched off or has no key, so
 callers fall through to the next provider.
 """
-import anthropic
+# the anthropic SDK takes ~6 s to import; it is loaded only when Claude is used
 
 from core.provider_control import enabled_in
 
@@ -53,6 +53,7 @@ def complete(system, messages, cfg, effort="low", max_tokens=2048, timeout=45.0)
     """
     if not available(cfg):
         return None
+    import anthropic
     client = anthropic.Anthropic(api_key=cfg["anthropic_api_key"].strip(),
                                  timeout=timeout, max_retries=1)
     try:

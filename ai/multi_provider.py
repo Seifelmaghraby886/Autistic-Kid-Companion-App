@@ -4,6 +4,7 @@ Supports Gemini, Groq, Anthropic, OpenAI — automatic fallback chain.
 """
 
 import json
+import time
 import re
 from pathlib import Path
 
@@ -40,6 +41,43 @@ OFFLINE_RESPONSES = {
            "suggested_activity": "breathing", "comfort_mode": False,
            "parent_alert": False, "memory_update": "", "reason": "offline"},
 }
+
+
+_NO_REPEAT_NOTE = {
+    "ar": "ملاحظة لونيس: ردك اللي فات كرر كلام قلته قبل كده. رد على آخر كلام الطفل بس، بكلام جديد",
+    "en": "Note to Wanees: your reply repeated things you said before. Answer only the child's "
+          "newest message, with new words",
+    "de": "Hinweis für Wanees: Antworte nur auf die neueste Nachricht, mit neuen Worten",
+}
+_SENT_RE = re.compile(r"(?<=[.!?؟。])\s+")
+
+
+def _norm_sentence(x: str) -> str:
+    x = re.sub(r"[ً-ْـ]", "", x or "")          # Arabic diacritics
+    x = re.sub(r"[^\w\s]", " ", x).lower()
+    return " ".join(x.split())
+
+
+def drop_repeats(reply: str, history) -> tuple:
+    """Remove sentences Wanees already said in his last few replies.
+    Returns (new_reply, anything_dropped)."""
+    import difflib
+    said = [m.get("content", "") for m in (history or [])[-8:] if m.get("role") == "assistant"]
+    old = [_norm_sentence(x) for p in said for x in _SENT_RE.split(p) if _norm_sentence(x)]
+    kept, dropped = [], False
+    for sent in _SENT_RE.split((reply or "").strip()):
+        n = _norm_sentence(sent)
+        if n and len(n) > 6 and any(n == o or difflib.SequenceMatcher(None, n, o).ratio() > 0.82
+                                    for o in old):
+            dropped = True
+            continue
+        kept.append(sent)
+    return " ".join(kept).strip(), dropped
+
+
+def _has_question_or_content(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(t) and ("?" in t or "؟" in t or len(_norm_sentence(t)) > 25)
 
 
 def get_wanees_response(user_message, child_id, current_emotion="neutral",
@@ -92,8 +130,27 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
         if _provider_is_down(fn.__name__):
             continue
         try:
+            _t0 = time.time()
             result = fn(safe_msg, system_prompt, cfg, lang, chat_history)
+            if result and chat_history:
+                # never say again what was already said: drop repeated
+                # sentences; if nothing new is left, ask once more
+                fresh, dropped = drop_repeats(result.get("reply", ""), chat_history)
+                if dropped and not _has_question_or_content(fresh):
+                    note = _NO_REPEAT_NOTE.get(lang, _NO_REPEAT_NOTE["en"])
+                    retry = fn(f"{safe_msg}\n\n({note})",
+                               system_prompt, cfg, lang, chat_history)
+                    if retry and retry.get("reply"):
+                        result = retry
+                        fresh, dropped = drop_repeats(result["reply"], chat_history)
+                if dropped and _has_question_or_content(fresh):
+                    result["reply"] = fresh
             if result:
+                try:
+                    from core.log import log as _log
+                    _log(f"AI: {fn.__name__.replace('_call_', '')} answered in {time.time() - _t0:.1f}s")
+                except Exception:
+                    pass
                 result = OutputSafetyFilter.check(result, lang)
                 # Polish to Egyptian if Arabic
                 if lang == "ar":
@@ -243,27 +300,50 @@ def _call_gemini(user_msg, system_prompt, cfg, lang, chat_history=None):
 
 
 # ─── Groq (Llama-3.3-70B) — FREE, FAST ─────────────────────────────────
+# Free Groq models, each with its own per-minute allowance. When one is busy
+# the next one answers just as fast, before slower providers are tried.
+GROQ_CHAT_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+_groq_busy = {}           # model -> time it may be used again
+
+
 def _call_groq(user_msg, system_prompt, cfg, lang, chat_history=None):
     if not enabled_in(cfg, "ai_groq"):
         return None
     api_key = cfg.get("groq_api_key", "").strip()
     if not api_key:
         return None
-    try:
-        from groq import Groq
-        client = Groq(api_key=api_key)
-        msgs = [{"role": "system", "content": system_prompt}]
-        if chat_history:
-            msgs.extend(chat_history)
-        msgs.append({"role": "user", "content": user_msg})
-        response = _groq_create(client, cfg, messages=msgs, temperature=0.7,
-                                max_tokens=1024,
-                                response_format={"type": "json_object"})
-        return parse_wanees_response(response.choices[0].message.content.strip())
-    except Exception as e:
-        if "rate" in str(e).lower() or "quota" in str(e).lower() or "429" in str(e):
-            raise RateLimitError(str(e))
-        raise
+    from groq import Groq
+    # no silent waiting: a busy model is skipped at once for the next one
+    client = Groq(api_key=api_key, max_retries=0, timeout=12.0)
+    msgs = [{"role": "system", "content": system_prompt}]
+    if chat_history:
+        msgs.extend(chat_history)
+    msgs.append({"role": "user", "content": user_msg})
+    first = cfg.get("groq_model", GROQ_CHAT_MODELS[0])
+    models = [first] + [m for m in cfg.get("groq_fallback_models", GROQ_CHAT_MODELS) if m != first]
+    last = None
+    for model in models:
+        if _groq_busy.get(model, 0) > time.time():
+            continue
+        try:
+            response = _groq_create(client, dict(cfg, groq_model=model), messages=msgs,
+                                    temperature=0.7, max_tokens=700,
+                                    response_format={"type": "json_object"})
+            return parse_wanees_response(response.choices[0].message.content.strip())
+        except Exception as e:
+            low = str(e).lower()
+            if "rate" in low or "quota" in low or "429" in low:
+                _groq_busy[model] = time.time() + 60
+                last = e
+                continue
+            if any(x in low for x in ("json_validate_failed", "model_not_found", "decommissioned",
+                                      "does not exist", "timed out", "timeout")):
+                # this model can't answer right now: the next one will
+                _groq_busy[model] = time.time() + (600 if "not" in low else 20)
+                last = e
+                continue
+            raise
+    raise RateLimitError(str(last or "all Groq models busy"))
 
 
 _groq_model = {}          # discovered replacement for a retired model name
@@ -278,7 +358,12 @@ def _groq_create(client, cfg, **kwargs):
     the account is asked which chat models it has, and the best match is
     used for the rest of the run instead of failing every sentence.
     """
-    model = _groq_model.get("id") or cfg.get("groq_model", "openai/gpt-oss-120b")
+    model = cfg.get("groq_model", "openai/gpt-oss-120b")
+    if _groq_model.get("gone") == model:
+        model = _groq_model["id"]
+    if "gpt-oss" in model and "reasoning_effort" not in kwargs:
+        # a chat reply needs little thinking; "low" answers several times faster
+        kwargs["reasoning_effort"] = cfg.get("groq_reasoning_effort", "low")
     try:
         return client.chat.completions.create(model=model, **kwargs)
     except Exception as e:
@@ -292,7 +377,7 @@ def _groq_create(client, cfg, **kwargs):
             raise
         pick = next((i for want in _GROQ_PREFERRED for i in ids if want in i.lower()),
                     ids[0])
-        _groq_model["id"] = pick
+        _groq_model["id"], _groq_model["gone"] = pick, model
         print(f"[groq: model {model!r} is gone — using {pick!r}]")
         return client.chat.completions.create(model=pick, **kwargs)
 

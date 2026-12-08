@@ -25,6 +25,7 @@ import database.db_manager as db
 from aac import store
 from aac import vocabulary as vocab
 from ui.styles import COLORS, MAIN_STYLE
+from ui.kid_ui import back_button
 
 _SWITCHES = [
     ("microphone_enabled", "Microphone",
@@ -70,8 +71,7 @@ class RobotSettingsScreen(QWidget):
         root.setContentsMargins(36, 24, 36, 24)
         root.setSpacing(14)
         head = QHBoxLayout()
-        back = QPushButton("←  Back")
-        back.setFixedHeight(44)
+        back = back_button("Back")
         back.clicked.connect(self.go_back.emit)
         title = QLabel(f"Robot & privacy  ·  {self._child.get('name', '')}")
         title.setStyleSheet(f"font-size: 24px; font-weight: 800; color: {COLORS['text']};")

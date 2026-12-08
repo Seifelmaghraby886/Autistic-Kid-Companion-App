@@ -14,6 +14,7 @@ from PySide6.QtGui import QPainter, QColor, QFont, QPainterPath, QPen, QLinearGr
 
 from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -182,18 +183,10 @@ class MoodJournalScreen(QWidget):
         main.setSpacing(14)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("📔 Mood Journal")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         hdr.addWidget(back_btn)
         hdr.addSpacing(20)
         hdr.addWidget(title)
@@ -245,7 +238,7 @@ class MoodJournalScreen(QWidget):
         save_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 {COLORS['teal']}, stop:1 #B388FF);
+                    stop:0 {COLORS['teal']}, stop:1 #B49CFF);
                 color: white; border: none; border-radius: 14px;
                 padding: 12px 28px; font-size: 14px; font-weight: 700;
             }}

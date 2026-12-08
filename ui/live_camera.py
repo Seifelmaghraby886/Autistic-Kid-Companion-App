@@ -14,6 +14,7 @@ from PySide6.QtGui import QImage, QPixmap, QPainter, QColor, QFont, QPen, QPaint
 
 from ui.components import GlassCard, WaneesFaceWidget, EmotionBar, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -166,15 +167,7 @@ class LiveCameraScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self._on_back)
         title = QLabel("📷 Live Emotion Camera")
         title.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {COLORS['text']};")
@@ -224,12 +217,12 @@ class LiveCameraScreen(QWidget):
         self._vlm_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #B388FF, stop:1 #00E5FF);
+                    stop:0 #B49CFF, stop:1 #5CC8F2);
                 color: white; border: none; border-radius: 12px;
                 padding: 10px 22px; font-size: 13px; font-weight: 700;
             }}
             QPushButton:hover {{ background: #C39BFF; }}
-            QPushButton:disabled {{ background: #C0C8D4; color: #8A9CB8; }}
+            QPushButton:disabled {{ background: #C0C8D4; color: #8C8FA6; }}
         """)
         self._vlm_btn.clicked.connect(self._run_vlm_analysis)
 
@@ -339,7 +332,7 @@ class LiveCameraScreen(QWidget):
         """)
         vlm_layout.addWidget(vlm_title)
         self._vlm_emotion_lbl = QLabel("Click Smart Analysis ↑")
-        self._vlm_emotion_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: #B388FF;")
+        self._vlm_emotion_lbl.setStyleSheet(f"font-size: 14px; font-weight: 700; color: #B49CFF;")
         vlm_layout.addWidget(self._vlm_emotion_lbl)
         self._vlm_desc_lbl = QLabel("VLM gives rich emotion descriptions beyond labels.")
         self._vlm_desc_lbl.setWordWrap(True)
@@ -351,7 +344,7 @@ class LiveCameraScreen(QWidget):
         vlm_layout.addWidget(self._vlm_body_lbl)
         self._vlm_action_lbl = QLabel("")
         self._vlm_action_lbl.setWordWrap(True)
-        self._vlm_action_lbl.setStyleSheet(f"font-size: 11px; color: #00BFA8; font-weight: 600;")
+        self._vlm_action_lbl.setStyleSheet(f"font-size: 11px; color: #2E9FD6; font-weight: 600;")
         vlm_layout.addWidget(self._vlm_action_lbl)
         right.addWidget(vlm_card)
 

@@ -20,17 +20,19 @@ SCALES = [("Normal", 1.0), ("Bigger", DEFAULT_SCALE), ("Large", 1.25), ("Extra l
 
 # role -> (label for the parent, default colour)
 ROLES = {
-    "primary":    ("Main colour (buttons, highlights)", "#00BFA8"),
-    "secondary":  ("Second colour (titles, links)",     "#1A7FA8"),
-    "accent":     ("Glow colour",                       "#00E5FF"),
-    "soft":       ("Soft accent (purple tones)",        "#B388FF"),
-    "background": ("Background",                        "#EDF2FA"),
-    "text":       ("Text",                              "#1A2432"),
+    "primary":    ("Main colour (buttons, highlights)", "#2E9FD6"),
+    "secondary":  ("Second colour (titles, links)",     "#1E7FB0"),
+    "accent":     ("Sky colour",                        "#5CC8F2"),
+    "soft":       ("Grape accent",         "#B49CFF"),
+    "background": ("Background",                        "#FFF4DE"),
+    "text":       ("Text",                              "#23263A"),
 }
 DEFAULTS = {k: v[1] for k, v in ROLES.items()}
 
 PRESETS = {
-    "Wanees teal (default)": dict(DEFAULTS),
+    "Playground (default)": dict(DEFAULTS),
+    "Calm colours": {"primary": "#7FB8D6", "secondary": "#4C7F9C", "accent": "#C9E7F5",
+                     "soft": "#DED6F7", "background": "#FBF6EC", "text": "#2E3142"},
     "Ocean blue":   {"primary": "#2F80ED", "secondary": "#1B4F9C", "accent": "#56CCF2",
                      "soft": "#9FA8FF", "background": "#EEF4FC", "text": "#16243A"},
     "Calm green":   {"primary": "#3BA776", "secondary": "#2C6E50", "accent": "#8FD9B6",
@@ -108,40 +110,44 @@ def colour_map(theme: dict) -> dict:
         if default.upper() != new.upper():
             m[default.upper()] = new.upper()
     put(DEFAULTS["primary"], t["primary"])
-    put("#5CE5DC", _mix(t["primary"], "#FFFFFF", 0.4))          # teal_glow
+    put("#9BDDF7", _mix(t["primary"], "#FFFFFF", 0.4))          # teal_glow
     put(DEFAULTS["secondary"], t["secondary"])
     put(DEFAULTS["accent"], t["accent"])
-    put("#7FFFD4", _mix(t["accent"], "#FFFFFF", 0.4))           # neon_lime
+    put("#7EE0A1", _mix(t["accent"], "#FFFFFF", 0.4))           # neon_lime
     put(DEFAULTS["soft"], t["soft"])
-    put("#A695FF", _mix(t["soft"], "#000000", 0.12))            # lavender_mid
-    put("#D8C8FF", _mix(t["soft"], "#FFFFFF", 0.5))             # lavender
+    put("#9B82F0", _mix(t["soft"], "#000000", 0.12))            # lavender_mid
+    put("#E6DEFF", _mix(t["soft"], "#FFFFFF", 0.5))             # lavender
     bg = t["background"]
     put(DEFAULTS["background"], bg)
     if bg != DEFAULTS["background"]:
         # the window gradient stops
-        put("#E0EAFA", _mix(bg, "#000000", 0.04))
-        put("#F0F4FF", _mix(bg, "#FFFFFF", 0.4))
-        put("#E8F4F8", _mix(bg, t["primary"], 0.06))
-        put("#F0E8FF", _mix(bg, t["soft"], 0.08))
+        put("#FFF0D6", _mix(bg, "#000000", 0.04))
+        put("#FFFAF0", _mix(bg, "#FFFFFF", 0.4))
+        put("#F3F8F4", _mix(bg, t["primary"], 0.06))
+        put("#FBF1EC", _mix(bg, t["soft"], 0.08))
     put(DEFAULTS["text"], t["text"])
     if t["text"] != DEFAULTS["text"] or bg != DEFAULTS["background"]:
-        put("#5A6F8A", _mix(t["text"], bg, 0.35))                # text_light
-        put("#8A9CB8", _mix(t["text"], bg, 0.55))                # text_dim
+        put("#5A5E78", _mix(t["text"], bg, 0.35))                # text_light
+        put("#8C8FA6", _mix(t["text"], bg, 0.55))                # text_dim
     return m
 
 
+MIN_PX = 13
+_SPACING_RE = re.compile(r"letter-spacing\s*:\s*(?:[1-9]\d*(?:\.\d+)?|0\.[6-9]\d*)px", re.I)
 _FONT_RE = re.compile(r"(font-size\s*:\s*)(\d+(?:\.\d+)?)(px|pt)", re.I)
-_RGBA_RE = re.compile(r"rgba\(\s*0\s*,\s*191\s*,\s*168\s*,", re.I)     # primary
-_RGBA2_RE = re.compile(r"rgba\(\s*0\s*,\s*229\s*,\s*255\s*,", re.I)    # accent
+_RGBA_RE = re.compile(r"rgba\(\s*46\s*,\s*159\s*,\s*214\s*,", re.I)     # primary
+_RGBA2_RE = re.compile(r"rgba\(\s*92\s*,\s*200\s*,\s*242\s*,", re.I)    # accent
 
 
 def transform(css: str, theme: dict = None, scale: float = 1.0, cmap: dict = None) -> str:
     """Apply text size and colours to one stylesheet string."""
     if not css:
         return css
-    if abs(scale - 1.0) > 1e-3:
-        css = _FONT_RE.sub(lambda m: f"{m.group(1)}{max(1, round(float(m.group(2)) * scale))}"
-                                     f"{m.group(3)}", css)
+    # readability: nothing smaller than MIN_PX, no wide letter-spacing
+    css = _FONT_RE.sub(lambda m: f"{m.group(1)}"
+                                 f"{max(MIN_PX if m.group(3).lower() == 'px' else 10, round(float(m.group(2)) * scale))}"
+                                 f"{m.group(3)}", css)
+    css = _SPACING_RE.sub("letter-spacing: 0.5px", css)
     cmap = colour_map(theme or {}) if cmap is None else cmap
     if cmap:
         rx = re.compile("|".join(re.escape(k) for k in cmap), re.I)
@@ -154,6 +160,38 @@ def transform(css: str, theme: dict = None, scale: float = 1.0, cmap: dict = Non
             r, g, b = _rgb(t["accent"])
             css = _RGBA2_RE.sub(f"rgba({r},{g},{b},", css)
     return css
+
+
+_BOX_RE = re.compile(r"(?<![-\w])(border|background)", re.I)
+
+
+_LONE_RE = re.compile(r"^\s*Q(?:Widget|Frame)\s*\{([^{}]*)\}\s*$", re.S)
+
+
+def scope_bare(widget, css: str) -> str:
+    """A stylesheet with no selector ("border: 2px solid red;") applies to
+    the widget AND every label inside it, which draws a box around each
+    piece of text. Rules with a border or background are kept to the
+    widget itself; plain text rules (colour, font) still pass down."""
+    if not css or not _BOX_RE.search(css):
+        return css
+    if "{" in css:
+        # a lone "QWidget { ... }" / "QFrame { ... }" rule also reaches every
+        # child label; keep it to the widget itself
+        m = _LONE_RE.match(css)
+        if not m:
+            return css
+        css = m.group(1)
+    try:
+        from PySide6.QtCore import Qt
+        widget.setAttribute(Qt.WA_StyledBackground, True)   # plain QWidgets paint it too
+    except Exception:
+        pass
+    name = widget.objectName()
+    if not name:
+        name = f"wn{id(widget):x}"
+        widget.setObjectName(name)
+    return f"#{name} {{ {css} }}"
 
 
 # ── installing the hook ─────────────────────────────────────────────
@@ -179,7 +217,8 @@ def install(app=None):
         def set_style(self, css):
             css = css or ""
             self.setProperty(_ORIG_CSS, css)
-            orig_set(self, transform(css, _state["theme"], _state["scale"], _state["cmap"]))
+            orig_set(self, transform(scope_bare(self, css), _state["theme"], _state["scale"],
+                                     _state["cmap"]))
 
         def get_style(self):
             # callers that append to their own stylesheet get the original
@@ -239,7 +278,7 @@ def apply(theme: dict, scale: float):
     for w in app.allWidgets():
         css = w.property(_ORIG_CSS)
         if isinstance(css, str) and css:
-            orig_set(w, transform(css, theme, scale, _state["cmap"]))
+            orig_set(w, transform(scope_bare(w, css), theme, scale, _state["cmap"]))
         pt = w.property(_ORIG_FONT)
         if isinstance(pt, (int, float)) and pt > 0:
             f = QFont(w.font())

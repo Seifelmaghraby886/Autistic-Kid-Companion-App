@@ -15,6 +15,7 @@ from PySide6.QtGui import QFont
 
 from ui.components import GlassCard, ParticleBackground, ToastNotification
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 ROOT = Path(__file__).parent.parent
@@ -115,18 +116,10 @@ class SettingsScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("⚙️ Settings")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         hdr.addWidget(back_btn)
         hdr.addSpacing(20)
         hdr.addWidget(title)
@@ -257,7 +250,7 @@ class SettingsScreen(QWidget):
         save_api_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 {COLORS['teal']}, stop:0.5 #00E5FF, stop:1 #B388FF);
+                    stop:0 {COLORS['teal']}, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                 color: white; border: none; border-radius: 14px;
                 padding: 13px 32px; font-size: 14px; font-weight: 700;
             }}
@@ -310,7 +303,7 @@ class SettingsScreen(QWidget):
         row.addStretch()
         cl.addLayout(row)
 
-        link_lbl = QLabel(f"Get key at: <a href='{url}' style='color:#00BFA8;'>{url[:50]}...</a>")
+        link_lbl = QLabel(f"Get key at: <a href='{url}' style='color:#2E9FD6;'>{url[:50]}...</a>")
         link_lbl.setOpenExternalLinks(True)
         link_lbl.setStyleSheet(f"font-size: 11px; color: {COLORS['text_light']};")
         cl.addWidget(link_lbl)
@@ -433,11 +426,11 @@ class SettingsScreen(QWidget):
         test_mic_btn = QPushButton("🎙 Test Microphone (3 sec)")
         test_mic_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
+                background: rgba(46,159,214,0.10); color: {COLORS['teal_deep']};
                 border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
                 padding: 8px 16px; font-size: 12px; font-weight: 600;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.22); }}
         """)
         test_mic_btn.clicked.connect(self._test_mic)
         self._mic_test_lbl = QLabel("")
@@ -475,11 +468,11 @@ class SettingsScreen(QWidget):
         test_cam_btn = QPushButton("📷 Test Camera")
         test_cam_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
+                background: rgba(46,159,214,0.10); color: {COLORS['teal_deep']};
                 border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
                 padding: 8px 16px; font-size: 12px; font-weight: 600;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.22); }}
         """)
         test_cam_btn.clicked.connect(self._test_camera)
         self._cam_test_lbl = QLabel("")

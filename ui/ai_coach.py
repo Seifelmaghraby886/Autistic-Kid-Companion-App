@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal, QThread, QObject
 from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -109,7 +110,7 @@ class SuggestionCard(QWidget):
         num_lbl.setAlignment(Qt.AlignCenter)
         num_lbl.setStyleSheet(f"""
             background: qlineargradient(x1:0,y1:0,x2:1,y2:1,
-                stop:0 #00BFA8, stop:1 #00E5FF);
+                stop:0 #2E9FD6, stop:1 #5CC8F2);
             color: white;
             border-radius: 25px;
             font-size: 22px; font-weight: 900;
@@ -132,7 +133,7 @@ class SuggestionCard(QWidget):
         self.setStyleSheet(f"""
             QWidget {{
                 background: rgba(255,255,255,0.92);
-                border: 1.5px solid rgba(0,191,168,0.25);
+                border: 1.5px solid rgba(46,159,214,0.25);
                 border-radius: 18px;
             }}
         """)
@@ -142,12 +143,12 @@ class AICoachScreen(QWidget):
     go_back = Signal()
 
     FEELINGS = [
-        ("😊", "Happy",     "happy",     "#00D9A0"),
+        ("😊", "Happy",     "happy",     "#4CC47A"),
         ("😢", "Sad",       "sad",       "#6B9FE8"),
-        ("😨", "Anxious",   "anxious",   "#A695FF"),
-        ("😤", "Frustrated","frustrated","#FF8B5C"),
+        ("😨", "Anxious",   "anxious",   "#9B82F0"),
+        ("😤", "Frustrated","frustrated","#F08A5D"),
         ("😴", "Tired",     "tired",     "#A8B8D0"),
-        ("🤯", "Overwhelmed","overwhelmed","#FF6B7E"),
+        ("🤯", "Overwhelmed","overwhelmed","#FF6B6B"),
     ]
 
     def __init__(self, child_id, parent=None):
@@ -166,18 +167,10 @@ class AICoachScreen(QWidget):
         main.setSpacing(14)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("🧠 AI Coping Coach")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("Personalized strategies powered by AI")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn)

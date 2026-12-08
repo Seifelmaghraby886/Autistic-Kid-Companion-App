@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QFrame, QGridLay
 import database.db_manager as db
 from ui.child_details_form import ChildDetailsForm
 from ui.styles import COLORS, MAIN_STYLE
+from ui.kid_ui import back_button
 
 _EMOJIS = ["⏰ Other", "🩺 Doctor", "🦷 Dentist", "🗣 Therapy", "🏫 School", "🏊 Swimming",
            "⚽ Sports", "🎂 Birthday", "💇 Haircut", "🚗 Trip", "💊 Medicine", "👵 Visit family",
@@ -91,11 +92,7 @@ class ParentCareScreen(QWidget):
         root.setContentsMargins(36, 24, 36, 24)
         root.setSpacing(12)
         head = QHBoxLayout()
-        back = QPushButton("←  Back")
-        back.setMinimumHeight(44)
-        back.setStyleSheet(f"QPushButton {{ background: white; color: {COLORS['text']};"
-                           f" border: 2px solid {COLORS['teal']}; border-radius: 12px;"
-                           " padding: 6px 20px; font-size: 14px; font-weight: 700; }")
+        back = back_button("Back")
         back.clicked.connect(self.go_back.emit)
         name = self.child.get("name", "your child")
         title = QLabel(f"Caring for {name}")

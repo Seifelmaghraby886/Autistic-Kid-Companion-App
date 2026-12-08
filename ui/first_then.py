@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt, Signal, QTimer
 from ui.components import GlassCard
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -102,15 +103,7 @@ class FirstThenScreen(QWidget):
 
         # header
         hdr = QHBoxLayout()
-        back = QPushButton("← Back")
-        back.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
+        back = back_button("Back")
         back.clicked.connect(self.go_back.emit)
         title = QLabel(f"🧩 {self._tr('title')}")
         title.setStyleSheet(f"font-size: 24px; font-weight: 800; color: {COLORS['text']};")
@@ -126,7 +119,7 @@ class FirstThenScreen(QWidget):
         self._first_panel, self._first_icon, self._first_lbl = \
             self._panel(self._tr("first"), COLORS["teal"])
         self._then_panel, self._then_icon, self._then_lbl = \
-            self._panel(self._tr("then"), "#B388FF")
+            self._panel(self._tr("then"), "#B49CFF")
         arrow = QLabel("➜")
         arrow.setAlignment(Qt.AlignCenter)
         arrow.setStyleSheet(f"font-size: 42px; color: {COLORS['text_light']};")
@@ -141,7 +134,7 @@ class FirstThenScreen(QWidget):
         pickers.addWidget(self._picker(self._tr("pick_t"), _TASKS,
                                        COLORS["teal"], is_first=True), 1)
         pickers.addWidget(self._picker(self._tr("pick_r"), _REWARDS,
-                                       "#B388FF", is_first=False), 1)
+                                       "#B49CFF", is_first=False), 1)
         root.addLayout(pickers, 3)
 
         # done button
@@ -152,7 +145,7 @@ class FirstThenScreen(QWidget):
         self._done_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 {COLORS['teal']}, stop:1 #B388FF);
+                    stop:0 {COLORS['teal']}, stop:1 #B49CFF);
                 color: white; border: none; border-radius: 18px;
                 font-size: 20px; font-weight: 800; padding: 12px 40px;
             }}
@@ -246,7 +239,7 @@ class FirstThenScreen(QWidget):
         self._done_btn.setText("🎉 " + self._tr("done"))
         self._done_btn.setEnabled(False)
         # celebration flash on the reward panel
-        self._then_panel.setStyleSheet("background: rgba(179,136,255,0.20); border-radius: 22px;")
+        self._then_panel.setStyleSheet("background: rgba(180,156,255,0.20); border-radius: 22px;")
         QTimer.singleShot(1800, lambda: self._then_panel.setStyleSheet(""))
         try:
             db.log_emotion(self._child_id, "happy", 0.9, source="first_then",

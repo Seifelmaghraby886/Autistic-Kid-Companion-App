@@ -14,18 +14,19 @@ from PySide6.QtGui import QPainter, QColor, QFont, QPen, QPainterPath, QLinearGr
 from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
 LEVEL_DATA = [
-    (1,  "Super calm",       "🥰", "#00D9A0"),
-    (2,  "Calm",              "😊", "#00BFA8"),
-    (3,  "Okay",              "🙂", "#5CE5DC"),
+    (1,  "Super calm",       "🥰", "#4CC47A"),
+    (2,  "Calm",              "😊", "#2E9FD6"),
+    (3,  "Okay",              "🙂", "#9BDDF7"),
     (4,  "Slightly bothered", "😐", "#FFE066"),
-    (5,  "Frustrated",        "😤", "#FFB73D"),
+    (5,  "Frustrated",        "😤", "#FFB020"),
     (6,  "Annoyed",           "😠", "#FF9966"),
     (7,  "Upset",             "😣", "#FF7B5C"),
-    (8,  "Very upset",        "😫", "#FF6B7E"),
+    (8,  "Very upset",        "😫", "#FF6B6B"),
     (9,  "Almost meltdown",   "😭", "#E54B5F"),
     (10, "Meltdown",          "🤯", "#C03050"),
 ]
@@ -166,18 +167,10 @@ class FeelingsThermometerScreen(QWidget):
         main.setSpacing(14)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("🌡 Feelings Thermometer")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("How big is your feeling right now?")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn); hdr.addSpacing(20)
@@ -253,11 +246,11 @@ class FeelingsThermometerScreen(QWidget):
         self._action_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:0.5 #00E5FF, stop:1 #B388FF);
+                    stop:0 #2E9FD6, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                 color: white; border: none; border-radius: 14px;
                 padding: 12px 28px; font-size: 14px; font-weight: 700;
             }}
-            QPushButton:disabled {{ background: #C0C8D4; color: #8A9CB8; }}
+            QPushButton:disabled {{ background: #C0C8D4; color: #8C8FA6; }}
         """)
         self._action_btn.clicked.connect(self._take_action)
         right.addWidget(self._action_btn)

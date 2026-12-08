@@ -16,6 +16,7 @@ from PySide6.QtGui import QPainter, QColor, QLinearGradient, QFont, QPainterPath
 
 from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground, ToastNotification
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -217,15 +218,7 @@ class TalkScreen(QWidget):
         layout.setAlignment(Qt.AlignTop)
 
         # Back button
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.15); color: {COLORS['teal_glow']};
-                border: 1px solid rgba(56,184,176,0.4); border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.3); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         layout.addWidget(back_btn, alignment=Qt.AlignLeft)
 
@@ -272,7 +265,7 @@ class TalkScreen(QWidget):
         self._voice_mode_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:0.5 #00E5FF, stop:1 #B388FF);
+                    stop:0 #2E9FD6, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                 color: white;
                 border: none;
                 border-radius: 16px; padding: 14px 22px;
@@ -281,7 +274,7 @@ class TalkScreen(QWidget):
             }}
             QPushButton:hover {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #5CE5DC, stop:0.5 #4DECFF, stop:1 #C39BFF);
+                    stop:0 #9BDDF7, stop:0.5 #9BDDF7, stop:1 #C39BFF);
             }}
         """)
         self._voice_mode_btn.clicked.connect(self._toggle_voice_mode)
@@ -325,7 +318,7 @@ class TalkScreen(QWidget):
             }}
             QProgressBar::chunk {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:0.5 #00E5FF, stop:1 #B388FF);
+                    stop:0 #2E9FD6, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                 border-radius: 4px;
             }}
         """)
@@ -587,7 +580,7 @@ class TalkScreen(QWidget):
         self._mic_btn.setStyleSheet(f"""
             QPushButton {{
                 background: rgba(255,180,60,0.30);
-                color: #C08020; border: 2px solid #FFB73D;
+                color: #C08020; border: 2px solid #FFB020;
                 border-radius: 14px; padding: 10px 16px;
                 font-size: 12px; font-weight: 700;
             }}
@@ -652,8 +645,8 @@ class TalkScreen(QWidget):
         self._mic_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00D9A0, stop:1 #00E5FF);
-                color: white; border: 2px solid #00E5FF;
+                    stop:0 #4CC47A, stop:1 #5CC8F2);
+                color: white; border: 2px solid #5CC8F2;
                 border-radius: 14px; padding: 10px 16px;
                 font-size: 12px; font-weight: 800;
             }}
@@ -668,7 +661,7 @@ class TalkScreen(QWidget):
             self._voice_mode_btn.setStyleSheet(f"""
                 QPushButton {{
                     background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                        stop:0 #00BFA8, stop:0.5 #00E5FF, stop:1 #B388FF);
+                        stop:0 #2E9FD6, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                     color: white; border: none;
                     border-radius: 16px; padding: 14px 22px;
                     font-size: 14px; font-weight: 800;
@@ -693,7 +686,7 @@ class TalkScreen(QWidget):
             self._voice_mode_btn.setStyleSheet(f"""
                 QPushButton {{
                     background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                        stop:0 #FF6B7E, stop:1 #C04055);
+                        stop:0 #FF6B6B, stop:1 #C04055);
                     color: white; border: none;
                     border-radius: 16px; padding: 14px 22px;
                     font-size: 14px; font-weight: 800;

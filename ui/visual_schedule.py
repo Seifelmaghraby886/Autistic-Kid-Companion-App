@@ -12,6 +12,7 @@ from PySide6.QtGui import QPainter, QColor, QPainterPath, QFont, QLinearGradient
 
 from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -222,21 +223,13 @@ class VisualScheduleScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
 
         lang = self._child_data.get("language", "en")
         titles = {"en": "📅 My Daily Schedule", "ar": "📅 روتين يومي", "de": "📅 Mein Tagesplan"}
         title = QLabel(titles.get(lang, titles["en"]))
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         hdr.addWidget(back_btn)
         hdr.addSpacing(20)
         hdr.addWidget(title)

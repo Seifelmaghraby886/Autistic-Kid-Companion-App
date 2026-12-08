@@ -21,7 +21,7 @@ from aac import vocabulary as vocab
 from ui.robot_face import RobotFace
 from ui.shell import AACCardButton
 
-INK = "#243B53"
+INK = "#23263A"
 _BACK = {"en": "Home", "ar": "البيت"}
 _HINT = {"en": "Tap a picture to tell me.", "ar": "دوس على صورة عشان تقولّي."}
 
@@ -43,7 +43,7 @@ class CommunicationBoardScreen(QWidget):
         self.interaction.replied.connect(self._on_reply)
         self.interaction.navigate_requested.connect(self.navigate.emit)
 
-        self.setStyleSheet("background: #DDEBF2;")
+        self.setStyleSheet("background: #FFF4DE;")
         if self._lang == "ar":
             self.setLayoutDirection(Qt.RightToLeft)
         root = QVBoxLayout(self)
@@ -52,7 +52,7 @@ class CommunicationBoardScreen(QWidget):
 
         top = QHBoxLayout()
         top.setSpacing(12)
-        back = QPushButton("🏠  " + _BACK[self._clang])
+        back = QPushButton(_BACK[self._clang])
         back.setFixedHeight(64)
         back.setMinimumWidth(160)
         back.setFocusPolicy(Qt.NoFocus)
@@ -62,7 +62,13 @@ class CommunicationBoardScreen(QWidget):
         self._tabs = {}
         for key, emoji, labels, color in [("core", "✋", {"en": "Now", "ar": "دلوقتي"}, "#D96B6B")] \
                 + list(vocab.CATEGORIES):
-            b = QPushButton(f"{emoji}  {vocab.text(labels, self._clang)}")
+            b = QPushButton(vocab.text(labels, self._clang))
+            from PySide6.QtGui import QIcon
+            from PySide6.QtCore import QSize
+            from ui.kid_art import icon_for, icon_pixmap
+            if icon_for(emoji):
+                b.setIcon(QIcon(icon_pixmap(icon_for(emoji), 30)))
+                b.setIconSize(QSize(30, 30))
             b.setFixedHeight(64)
             b.setFocusPolicy(Qt.NoFocus)
             b.clicked.connect(lambda _=False, k=key: self.show_category(k))
@@ -96,10 +102,15 @@ class CommunicationBoardScreen(QWidget):
 
     @staticmethod
     def _tab_css(color, active):
-        bg = color if active else "#FFFFFF"
-        fg = "#FFFFFF" if active else INK
-        return (f"QPushButton {{ background: {bg}; color: {fg}; border: 3px solid {color};"
-                f" border-radius: 20px; font-size: 20px; font-weight: 700; padding: 0 12px; }}")
+        """Sticker tabs: the chosen one is filled with its colour and pressed in."""
+        from ui.kid_ui import tile_palette
+        light, _accent, _p = tile_palette(color)
+        strong, _a, _pp = tile_palette(color, strong=True)
+        bottom = 4 if active else 8
+        return (f"QPushButton {{ background: {strong if active else 'white'}; color: {INK};"
+                f" border: 4px solid {INK}; border-bottom: {bottom}px solid {INK};"
+                f" border-radius: 22px; font-size: 21px; font-weight: 800; padding: 0 12px; }}"
+                f" QPushButton:pressed {{ background: {light}; }}")
 
     def show_category(self, category):
         for key, (btn, color) in self._tabs.items():

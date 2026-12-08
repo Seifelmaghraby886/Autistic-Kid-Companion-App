@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal, QThread, QObject, QTimer
 from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -129,18 +130,10 @@ class BedtimeStoryScreen(QWidget):
         main.setSpacing(14)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("🌙 AI Bedtime Story")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("Personalized calming stories with you as the hero")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn); hdr.addSpacing(20)
@@ -164,14 +157,14 @@ class BedtimeStoryScreen(QWidget):
                 QPushButton {{
                     background: rgba(255,255,255,0.85);
                     color: {COLORS['text']};
-                    border: 1.5px solid rgba(0,191,168,0.25);
+                    border: 1.5px solid rgba(46,159,214,0.25);
                     border-radius: 14px; padding: 12px 16px;
                     font-size: 13px; font-weight: 600;
                     text-align: left;
                 }}
                 QPushButton:hover {{
                     background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                        stop:0 rgba(0,191,168,0.20), stop:1 rgba(179,136,255,0.20));
+                        stop:0 rgba(46,159,214,0.20), stop:1 rgba(180,156,255,0.20));
                     border-color: {COLORS['teal']};
                 }}
             """)
@@ -191,7 +184,7 @@ class BedtimeStoryScreen(QWidget):
         self._face.set_expression("comfort")
         title_col = QVBoxLayout()
         self._story_title = QLabel("Choose a theme to begin...")
-        self._story_title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        self._story_title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         self._story_title.setWordWrap(True)
         self._wanees_status = QLabel("Wanees will write a personal story for you 💙")
         self._wanees_status.setStyleSheet(f"font-size: 13px; color: {COLORS['teal_deep']}; font-weight: 600;")
@@ -208,7 +201,7 @@ class BedtimeStoryScreen(QWidget):
         self._story_text.setStyleSheet(f"""
             QTextEdit {{
                 background: rgba(255,255,255,0.95);
-                border: 1px solid rgba(0,191,168,0.2);
+                border: 1px solid rgba(46,159,214,0.2);
                 border-radius: 16px;
                 padding: 22px;
                 font-size: 18px;
@@ -225,11 +218,11 @@ class BedtimeStoryScreen(QWidget):
         self._read_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:0.5 #00E5FF, stop:1 #B388FF);
+                    stop:0 #2E9FD6, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                 color: white; border: none; border-radius: 14px;
                 padding: 11px 28px; font-size: 13px; font-weight: 700;
             }}
-            QPushButton:disabled {{ background: #C0C8D4; color: #8A9CB8; }}
+            QPushButton:disabled {{ background: #C0C8D4; color: #8C8FA6; }}
         """)
         self._read_btn.clicked.connect(self._narrate)
         stop_btn = QPushButton("⏹  Stop")

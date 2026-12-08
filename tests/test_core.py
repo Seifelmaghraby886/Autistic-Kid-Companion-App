@@ -623,19 +623,23 @@ class VoiceMoodTests(unittest.TestCase):
         self.assertEqual(rate_pitch[2], ("-30%", "+0Hz", False))        # slow speech stays even
         self.assertEqual(rate_pitch[3], ("-15%", "+0Hz", False))        # lively voice off
 
-    def test_live_speech_uses_elevenlabs_when_its_switch_is_on(self):
+    def test_live_speech_uses_the_fast_elevenlabs_model(self):
         t = self.t
         t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
-        self.assertEqual(self.eleven, [("[cheerfully] hello there", "eleven_v3", "V1")])
+        self.assertEqual(self.eleven, [("hello there", "eleven_turbo_v2_5", "V1")])
         self.assertEqual(self.made, [])
         t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
         self.assertEqual(len(self.eleven), 1)                           # second time: from disk
 
-    def test_the_ai_sound_tag_is_acted_by_elevenlabs_and_never_read_by_the_free_voice(self):
+    def test_live_acting_switch_uses_v3_and_tags_are_never_read_by_the_free_voice(self):
         t = self.t
+        t._do_speak("You came", "en-US-AndrewNeural", "-9%", "+12Hz", "surprised", True,
+                    "[gasps] You came")
+        self.assertEqual(self.eleven, [("You came", "eleven_turbo_v2_5", "V1")])   # fast: no tag
+        self.cfg["live_acting"] = True
         t._do_speak("You came back", "en-US-AndrewNeural", "-9%", "+12Hz", "surprised", True,
                     "[gasps] You came back")
-        self.assertEqual(self.eleven, [("[gasps] You came back", "eleven_v3", "V1")])
+        self.assertEqual(self.eleven[-1], ("[gasps] You came back", "eleven_v3", "V1"))
         self.cfg["tts_preferred"] = "edge"
         t._do_speak("You came back again", "en-US-AndrewNeural", "-9%", "+12Hz", "surprised", True,
                     "[gasps] You came back again")
@@ -644,7 +648,7 @@ class VoiceMoodTests(unittest.TestCase):
     def test_lively_voice_off_uses_the_plain_model(self):
         t = self.t
         t._do_speak("hello there", "en-US-AndrewNeural", "-15%", "+0Hz", None, False)
-        self.assertEqual(self.eleven, [("hello there", None, "V1")])
+        self.assertEqual(self.eleven, [("hello there", "eleven_turbo_v2_5", "V1")])
 
     def test_edge_preference_keeps_live_speech_on_the_free_voice(self):
         self.cfg["tts_preferred"] = "edge"
@@ -781,6 +785,16 @@ class CompanionTests(unittest.TestCase):
 class ListeningTests(unittest.TestCase):
     """Speech-to-text helpers: sensitivity, name hints, transcript cleanup."""
 
+    def test_voice_model_tells_speech_from_noise(self):
+        import numpy as np
+        from speech.stt_engine import speech_probability
+        rng = np.random.default_rng(1)
+        noise = (rng.normal(0, 300, 8192)).astype(np.int16).tobytes()
+        p = speech_probability(noise)
+        if p is None:
+            self.skipTest("voice model not installed")
+        self.assertLess(p, 0.5)
+
     def test_soft_voice_counts_as_speech(self):
         from speech.stt_engine import speech_threshold, keep_threshold
         self.assertLessEqual(speech_threshold(30), 120)        # quiet room: very sensitive
@@ -871,13 +885,13 @@ class ThemeTests(unittest.TestCase):
 
     def test_fonts_scale_and_colours_swap(self):
         from ui.theme import transform
-        css = "QLabel { font-size: 14px; color: #00bfa8; border: 1px solid rgba(0,191,168,0.2); }"
+        css = "QLabel { font-size: 14px; color: #2e9fd6; border: 1px solid rgba(46,159,214,0.2); }"
         self.assertIn("font-size: 14px", transform(css, {}, 1.0))
         self.assertIn("font-size: 16px", transform(css, {}, 1.12))
         out = transform(css, {"primary": "#2F80ED"}, 1.0)
         self.assertIn("#2F80ED", out)
         self.assertIn("rgba(47,128,237,0.2)", out)
-        self.assertNotIn("#00bfa8", out.lower())
+        self.assertNotIn("#2e9fd6", out.lower())
 
     def test_bad_colours_are_ignored(self):
         from ui.theme import clean_theme
@@ -891,16 +905,16 @@ class ThemeTests(unittest.TestCase):
         with mock.patch.object(theme, "saved_settings", return_value=({}, 1.0)):
             theme.install()
         lbl = QLabel()
-        lbl.setStyleSheet("font-size: 20px; color: #00BFA8;")
+        lbl.setStyleSheet("font-size: 20px; color: #2E9FD6;")
         theme.apply({"primary": "#3BA776"}, 1.25)
         self.assertIn("font-size: 25px", lbl.styleSheet() and
                       QLabel.__mro__[0]._wanees_orig_get(lbl))
         self.assertIn("#3BA776", QLabel._wanees_orig_get(lbl))
-        self.assertEqual(lbl.styleSheet(), "font-size: 20px; color: #00BFA8;")  # original kept
+        self.assertEqual(lbl.styleSheet(), "font-size: 20px; color: #2E9FD6;")  # original kept
         lbl.setStyleSheet(lbl.styleSheet() + " padding: 2px;")                  # no double scaling
         self.assertIn("font-size: 25px", QLabel._wanees_orig_get(lbl))
         theme.apply({}, 1.0)
-        self.assertIn("font-size: 20px; color: #00BFA8", QLabel._wanees_orig_get(lbl))
+        self.assertIn("font-size: 20px; color: #2E9FD6", QLabel._wanees_orig_get(lbl))
 
     def test_parent_screen_saves_and_resets(self):
         from unittest import mock
@@ -919,6 +933,94 @@ class ThemeTests(unittest.TestCase):
             w.reset()
             self.assertEqual(theme.current(), ({}, theme.DEFAULT_SCALE))
             reset.assert_called_once()
+
+
+class ListenLoopTests(unittest.TestCase):
+    """After Wanees speaks, the microphone must open again by itself."""
+
+    def test_mic_reopens_after_greeting_and_after_each_reply(self):
+        import time as _t
+        from unittest import mock
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])
+        from core import auto_listening_engine as ale
+        from core.conversation import ConversationEngine
+        from core.robot_state import get_state_machine
+        get_state_machine().ready()
+        opened = []
+
+        def fake_listen(self):
+            opened.append(1)
+            self.set_state(ale.ListenState.LISTENING)
+
+        def pump(sec):
+            end = _t.time() + sec
+            while _t.time() < end:
+                app.processEvents()
+
+        with mock.patch("speech.tts_engine.speak", lambda *a, **k: _t.sleep(0.2)),                 mock.patch.object(ale.AutoListeningEngine, "listen", fake_listen):
+            eng = ConversationEngine(make_child("ar"))
+            eng.start()
+            pump(2.5)
+            self.assertTrue(opened, "mic did not open after the greeting")
+            n = len(opened)
+            eng._on_ai_ready({"reply": "إنت عامل إيه؟", "face_expression": "happy"}, "أهلاً")
+            pump(2.5)
+            self.assertGreater(len(opened), n, "mic did not open after a reply")
+            eng.shutdown()
+
+
+class DevLogTests(unittest.TestCase):
+    def test_records_prints_steps_and_thread_errors(self):
+        import threading
+        from core import devlog
+        devlog.install()
+        before = devlog.since(0)
+        last = before[-1].seq if before else 0
+        print("hello from a print")
+        from core.log import log
+        log("routed 'x' -> (talk, x)")
+
+        def boom():
+            raise ValueError("thread went wrong")
+        t = threading.Thread(target=boom, name="tester")
+        t.start(); t.join()
+        new = devlog.since(last)
+        kinds = {(e.kind, e.text.splitlines()[0][:40]) for e in new}
+        self.assertIn(("print", "hello from a print"), kinds)
+        self.assertTrue(any(e.kind == "event" and "routed" in e.text for e in new))
+        err = [e for e in new if e.kind == "error" and "thread went wrong" in e.text]
+        self.assertTrue(err and "Traceback" in err[0].text)
+
+    def test_classify(self):
+        from core.devlog import classify
+        self.assertEqual(classify("[_call_cerebras failed: 402]"), "error")
+        self.assertEqual(classify("groq rate-limited, falling back"), "warning")
+        self.assertEqual(classify("speech finished", "event"), "event")
+
+
+class NoRepeatTests(unittest.TestCase):
+    def test_repeated_sentences_are_removed(self):
+        from ai.multi_provider import drop_repeats
+        h = [{"role": "assistant", "content": "المدرسة زعقتلك في نص الفصل. ده زعّل، وعادي تحس كده. تحب نحكي؟"}]
+        out, dropped = drop_repeats("المدرسة زعقتلك في نص الفصل. ده زعّل، وعادي تحس كده. "
+                                    "تحب تقول حاجة للمعلمة؟", h)
+        self.assertTrue(dropped)
+        self.assertEqual(out, "تحب تقول حاجة للمعلمة؟")
+
+    def test_new_reply_is_kept(self):
+        from ai.multi_provider import drop_repeats
+        h = [{"role": "assistant", "content": "Your teacher shouted. Why did she shout?"}]
+        out, dropped = drop_repeats("I am listening. What happened after that?", h)
+        self.assertFalse(dropped)
+        self.assertEqual(out, "I am listening. What happened after that?")
+
+    def test_ai_code_loads_fast(self):
+        import subprocess, sys, time as _t
+        t0 = _t.time()
+        subprocess.run([sys.executable, "-c", "import ai.prompt_builder"], check=True,
+                       capture_output=True)
+        self.assertLess(_t.time() - t0, 4.0)        # the heavy Claude SDK is not loaded
 
 
 if __name__ == "__main__":

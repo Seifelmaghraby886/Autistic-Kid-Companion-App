@@ -198,7 +198,7 @@ check("motion: default off", styles.reduce_motion() is False)
 styles._REDUCE_MOTION = True            # simulate enabled
 from ui.animated_bg import MeshBackground
 mb = MeshBackground(None)
-check("motion: mesh timer idle when reduced", not mb._timer.isActive())
+check("motion: page background never animates", getattr(mb, "_timer", None) is None or not mb._timer.isActive())
 styles._REDUCE_MOTION = None            # reset for other tests
 
 # ── summary ──────────────────────────────────────────────────────────

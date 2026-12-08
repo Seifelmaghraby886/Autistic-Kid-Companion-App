@@ -12,6 +12,7 @@ from PySide6.QtGui import QFont
 
 from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground, ToastNotification
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -113,18 +114,10 @@ class StoryGeneratorScreen(QWidget):
         main.setSpacing(14)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("📖 Social Story Generator")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("AI-powered stories for new situations")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn)
@@ -180,13 +173,13 @@ class StoryGeneratorScreen(QWidget):
         gen_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #38B8B0, stop:0.5 #00E5FF, stop:1 #B388FF);
+                    stop:0 #38B8B0, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                 color: white; border: none; border-radius: 14px;
                 padding: 12px 28px; font-size: 14px; font-weight: 700;
             }}
             QPushButton:hover {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #5CCFCA, stop:0.5 #4DECFF, stop:1 #C39BFF);
+                    stop:0 #5CCFCA, stop:0.5 #9BDDF7, stop:1 #C39BFF);
             }}
         """)
         gen_btn.clicked.connect(self._generate_custom)

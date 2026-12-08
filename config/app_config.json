@@ -60,6 +60,13 @@
   "reduce_motion": false,
   "auto_start_child": true,
   "robot_voice": "male",
-  "ui_theme": {},
+  "ui_theme": {
+    "primary": "#3BA776",
+    "secondary": "#2C6E50",
+    "accent": "#8FD9B6",
+    "soft": "#B7D7A8",
+    "background": "#F0F7F2",
+    "text": "#1C2B22"
+  },
   "ui_font_scale": 1.12
 }

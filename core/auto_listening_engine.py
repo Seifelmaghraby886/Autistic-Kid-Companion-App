@@ -52,10 +52,18 @@ class AutoListeningEngine(QObject):
         self._state = ListenState.IDLE
         self._enabled = False
         self._stt = None
-        # Generous silence window — autistic children often speak with long
-        # pauses between words; a short window cuts them off mid-sentence.
-        self.max_record_seconds = 30   # long stories are not cut off
-        self.silence_seconds = 3.5
+        # How long a pause ends the child's turn. The voice model ignores
+        # room noise, so 1.7 s is enough for most children; a parent can
+        # raise it ("listen_pause_seconds") for a child who pauses a lot.
+        self.max_record_seconds = 20   # a turn never runs on forever
+        self.silence_seconds = 1.7
+        try:
+            import database.db_manager as db
+            pause = db.get_robot_prefs(child_id).get("listen_pause_seconds")
+            if pause:
+                self.silence_seconds = max(1.0, min(5.0, float(pause)))
+        except Exception:
+            pass
 
     # ── state ────────────────────────────────────────────────────────
     @property

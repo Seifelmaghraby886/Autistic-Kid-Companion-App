@@ -13,6 +13,7 @@ from PySide6.QtGui import QPainter, QColor, QLinearGradient, QPainterPath, QFont
 
 from ui.components import GlassCard, ParticleBackground, ToastNotification
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -170,18 +171,8 @@ class ParentProfileSetup(QWidget):
 
         # Navigation buttons
         nav = QHBoxLayout()
-        self._back_btn = QPushButton("← Back")
+        self._back_btn = back_button("Back")
         self._back_btn.setObjectName("SoftButton")
-        self._back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10);
-                color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']};
-                border-radius: 14px; padding: 12px 28px;
-                font-size: 14px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.20); }}
-        """)
         self._back_btn.clicked.connect(self._go_back)
         self._back_btn.setVisible(False)
 

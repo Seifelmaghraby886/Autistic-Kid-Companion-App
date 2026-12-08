@@ -87,7 +87,7 @@ class LookSettings(QWidget):
                            f" {COLORS['border']}; border-radius: 16px; }}")
         cl = QVBoxLayout(card)
         t = QLabel("Hello! I'm Wanees.")
-        t.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['teal_deep']};"
+        t.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['teal_deep']};"
                         " border: none;")
         s = QLabel("This is how text looks on Wanees's screens.")
         s.setStyleSheet(f"font-size: 14px; color: {COLORS['text']}; border: none;")

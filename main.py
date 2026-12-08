@@ -125,6 +125,14 @@ def excepthook(exc_type, exc_value, exc_tb):
 
 sys.excepthook = excepthook
 
+# Developer log: from here on every print, log line, error and Qt warning is
+# recorded for the dev console (Ctrl+Shift+D). The terminal output is unchanged.
+try:
+    from core import devlog
+    devlog.install()
+except Exception as _e:
+    print(f"[dev log not started: {_e}]")
+
 
 # ══════════════════════════════════════════════════════════════
 #  Welcome Back Screen
@@ -243,7 +251,7 @@ class WelcomeBackScreen(QWidget):
             empty.setStyleSheet(
                 f"font-size: 14px; color: {COLORS['text_light']};"
                 f"font-style: italic; padding: 24px;"
-                f"background: rgba(0,191,168,0.06); border-radius: 16px;"
+                f"background: rgba(46,159,214,0.06); border-radius: 16px;"
             )
             layout.addSpacing(8)
             layout.addWidget(empty)
@@ -680,11 +688,22 @@ class WaneesMainWindow(QMainWindow):
             "profiles":   self._show_profiles,
             "parent_hub": self._show_parent_hub,
             "robot_settings": self._show_robot_settings,
+            "dev":        self.open_dev_console,
             "exit":       self.close,
         }
         fn = nav_map.get(destination)
+        try:
+            from core.log import log as _nav_log
+            _nav_log(f"screen: open {destination!r}" + ("" if fn else " (unknown — ignored)"))
+        except Exception:
+            pass
         if fn:
             fn()
+
+    def open_dev_console(self):
+        """Developer console: every error and step, live (Ctrl+Shift+D)."""
+        from ui.dev_console import open_console
+        open_console(lambda: getattr(self, "_conversation", None))
 
     def _parent_pin_ok(self) -> bool:
         """Ask for the parent PIN. True when verified (or no parent exists yet)."""
@@ -1346,8 +1365,11 @@ def main():
     app.setOrganizationName("Wanees")
     app.setApplicationVersion("1.0.0")
 
-    font = QFont("Segoe UI", 10)
-    app.setFont(font)
+    try:
+        from ui.styles import app_font       # rounded kid font if installed
+        app.setFont(app_font(10))
+    except Exception:
+        app.setFont(QFont("Segoe UI", 10))
     # Parent's text size and colours, applied to every screen.
     try:
         from ui import theme
@@ -1356,6 +1378,22 @@ def main():
         print(f"[theme not applied: {e}]")
 
     window = WaneesMainWindow()
+
+    # Developer console: Ctrl+Shift+D anywhere; opens by itself in dev mode
+    # (--dev, WANEES_DEV=1, or "dev_mode": true in config/app_config.json).
+    try:
+        from PySide6.QtGui import QKeySequence, QShortcut
+        from core import devlog
+        from ui.dev_console import is_dev_mode
+        devlog.install_qt_handler()
+        devlog.rewrap_excepthook()
+        _dev_shortcut = QShortcut(QKeySequence("Ctrl+Shift+D"), window)
+        _dev_shortcut.setContext(Qt.ApplicationShortcut)
+        _dev_shortcut.activated.connect(window.open_dev_console)
+        if is_dev_mode():
+            QTimer.singleShot(500, window.open_dev_console)
+    except Exception as e:
+        print(f"[dev console unavailable: {e}]")
 
     # Kiosk mode: install the app-wide on-screen keyboard so Wanees OS can be
     # operated with no physical keyboard.

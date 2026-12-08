@@ -13,6 +13,7 @@ from PySide6.QtGui import QPainter, QColor, QFont, QPainterPath, QPen, QLinearGr
 
 from ui.components import GlassCard, WaneesFaceWidget, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -144,10 +145,10 @@ class AACBuilderScreen(QWidget):
     go_back = Signal()
 
     CATEGORY_COLORS = {
-        0: "#00BFA8",  # I want — teal
-        1: "#A695FF",  # I feel — purple
-        2: "#FF8B5C",  # Help — orange
-        3: "#00D9A0",  # Yes/No — green
+        0: "#2E9FD6",  # I want — teal
+        1: "#9B82F0",  # I feel — purple
+        2: "#F08A5D",  # Help — orange
+        3: "#4CC47A",  # Yes/No — green
     }
 
     def __init__(self, child_id, parent=None):
@@ -169,15 +170,7 @@ class AACBuilderScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("🗨️ AAC Sentence Builder")
         title.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {COLORS['text']};")
@@ -215,11 +208,11 @@ class AACBuilderScreen(QWidget):
         speak_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:1 #00E5FF);
+                    stop:0 #2E9FD6, stop:1 #5CC8F2);
                 color: white; border: none; border-radius: 12px;
                 padding: 8px 18px; font-size: 12px; font-weight: 700;
             }}
-            QPushButton:hover {{ background: #00E5FF; }}
+            QPushButton:hover {{ background: #5CC8F2; }}
         """)
         speak_btn.clicked.connect(self._speak)
 
@@ -237,11 +230,11 @@ class AACBuilderScreen(QWidget):
         backspace_btn = QPushButton("⌫ Undo")
         backspace_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
+                background: rgba(46,159,214,0.10); color: {COLORS['teal_deep']};
                 border: 1.5px solid {COLORS['teal']}; border-radius: 12px;
                 padding: 8px 18px; font-size: 12px; font-weight: 600;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.22); }}
         """)
         backspace_btn.clicked.connect(self._undo)
 
@@ -269,7 +262,7 @@ class AACBuilderScreen(QWidget):
             grid.setSpacing(10)
             grid.setContentsMargins(8, 8, 8, 8)
 
-            color = self.CATEGORY_COLORS.get(i, "#00BFA8")
+            color = self.CATEGORY_COLORS.get(i, "#2E9FD6")
             for j, (icon, text) in enumerate(items):
                 btn = PictogramBtn(icon, text, color)
                 btn.clicked.connect(lambda checked, ic=icon, tx=text: self._add_to_sentence(ic, tx))
@@ -311,7 +304,7 @@ class AACBuilderScreen(QWidget):
             chip = QFrame()
             chip.setStyleSheet(f"""
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:1,
-                    stop:0 #00BFA8, stop:1 #00E5FF);
+                    stop:0 #2E9FD6, stop:1 #5CC8F2);
                 border-radius: 14px;
                 padding: 6px;
             """)

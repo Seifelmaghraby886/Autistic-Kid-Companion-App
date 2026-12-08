@@ -13,6 +13,7 @@ from PySide6.QtGui import QPainter, QColor, QLinearGradient, QRadialGradient, QF
 
 from ui.components import GlassCard, WaneesFaceWidget, BreathingCircle, ParticleBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -130,19 +131,11 @@ class CalmZoneScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(56,184,176,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(56,184,176,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
 
         title = QLabel("🌿 Calm Zone")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         subtitle = QLabel("A safe space to relax and feel better")
         subtitle.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
 

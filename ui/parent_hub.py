@@ -26,6 +26,7 @@ _TILES = [
     ("providers",      "🔑", "AI providers",       "Cloud AI and voice services, API keys"),
     ("settings",       "⚙️", "App settings",       "Language, voice, devices"),
     ("dashboard",      "🧰", "All tools",          "Every activity screen"),
+    ("dev",            "🛠", "Developer console",  "Every error and step, live (Ctrl+Shift+D)"),
 ]
 
 

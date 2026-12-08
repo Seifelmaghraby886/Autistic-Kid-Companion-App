@@ -772,6 +772,7 @@ DEFAULT_ROBOT_PREFS = {
     "checkins_enabled": True,
     "morning_checkin": "08:00",       # "What will you do today?" (window: 4 h)
     "evening_checkin": "17:30",       # "How was your day?"       (window: 4 h)
+    "listen_pause_seconds": 1.7,
     "daily_summary_time": "20:30",    # parent summary is written after this
     "summary_language": "auto",       # auto (= child's) | en | ar | de
 }

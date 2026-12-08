@@ -17,6 +17,7 @@ from PySide6.QtGui import (
 from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -310,7 +311,7 @@ TUTORIALS = {
     "brush_teeth": {
         "icon": "🪥",
         "title": {"en": "Brush Your Teeth", "ar": "اغسل سنانك", "de": "Zähne putzen"},
-        "color": "#00BFA8",
+        "color": "#2E9FD6",
         "video_id": "wKungLJesXk",  # YouTube — kids brushing teeth song
         "video_title": "Brushing Teeth Song for Kids",
         "steps": [
@@ -334,7 +335,7 @@ TUTORIALS = {
     "wash_hands": {
         "icon": "🧼",
         "title": {"en": "Wash Your Hands", "ar": "اغسل إيديك", "de": "Hände waschen"},
-        "color": "#5CE5DC",
+        "color": "#9BDDF7",
         "video_id": "dDHJW4r3elE",  # CDC kids handwashing
         "video_title": "Washing Hands Song",
         "steps": [
@@ -358,7 +359,7 @@ TUTORIALS = {
     "get_dressed": {
         "icon": "👕",
         "title": {"en": "Get Dressed", "ar": "البس هدومك", "de": "Anziehen"},
-        "color": "#B388FF",
+        "color": "#B49CFF",
         "video_id": "vakkP9-iPSE",  # Getting dressed for kids
         "video_title": "Getting Dressed Song",
         "steps": [
@@ -382,7 +383,7 @@ TUTORIALS = {
     "tie_shoes": {
         "icon": "👟",
         "title": {"en": "Tie Your Shoes", "ar": "اربط جزمتك", "de": "Schuhe binden"},
-        "color": "#FFB73D",
+        "color": "#FFB020",
         "video_id": "X4PYTRiCEpQ",
         "video_title": "How to Tie Shoes — easy method",
         "steps": [
@@ -433,7 +434,7 @@ TUTORIALS = {
     "eat_meal": {
         "icon": "🍽️",
         "title": {"en": "Eat a Meal", "ar": "كل أكلتك", "de": "Mahlzeit essen"},
-        "color": "#FF8B5C",
+        "color": "#F08A5D",
         "video_id": "RBgcN9lrZ3g",
         "video_title": "Table Manners for Kids",
         "steps": [
@@ -460,7 +461,7 @@ TUTORIALS = {
     "bedtime_routine": {
         "icon": "🌙",
         "title": {"en": "Bedtime Routine", "ar": "روتين النوم", "de": "Schlafenszeit"},
-        "color": "#A695FF",
+        "color": "#9B82F0",
         "video_id": "rcXqXAg2EaQ",
         "video_title": "Bedtime Routine Song",
         "steps": [
@@ -514,7 +515,7 @@ TUTORIALS = {
     "cross_street": {
         "icon": "🚸",
         "title": {"en": "Cross the Street Safely", "ar": "اعدي الشارع بأمان", "de": "Straße überqueren"},
-        "color": "#FF6B7E",
+        "color": "#FF6B6B",
         "video_id": "SDQqDFL7NV0",
         "video_title": "Road Safety for Kids",
         "steps": [
@@ -564,7 +565,7 @@ class TutorialPlayer(QWidget):
         # Header
         title_text = self._tutorial["title"].get(self._lang, self._tutorial["title"]["en"])
         title = QLabel(f"{self._tutorial['icon']}  {title_text}")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         layout.addWidget(title)
 
         # Progress
@@ -606,11 +607,11 @@ class TutorialPlayer(QWidget):
         self._prev_btn = QPushButton("← Previous")
         self._prev_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
+                background: rgba(46,159,214,0.10); color: {COLORS['teal_deep']};
                 border: 1.5px solid {COLORS['teal']}; border-radius: 12px;
                 padding: 11px 22px; font-size: 13px; font-weight: 600;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.22); }}
             QPushButton:disabled {{ opacity: 0.4; }}
         """)
         self._prev_btn.clicked.connect(self._prev)
@@ -618,11 +619,11 @@ class TutorialPlayer(QWidget):
         self._read_btn = QPushButton("🔊  Read Aloud")
         self._read_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(179,136,255,0.15); color: #6B4EBF;
-                border: 1.5px solid #B388FF; border-radius: 12px;
+                background: rgba(180,156,255,0.15); color: #6B4EBF;
+                border: 1.5px solid #B49CFF; border-radius: 12px;
                 padding: 11px 22px; font-size: 13px; font-weight: 700;
             }}
-            QPushButton:hover {{ background: rgba(179,136,255,0.30); }}
+            QPushButton:hover {{ background: rgba(180,156,255,0.30); }}
         """)
         self._read_btn.clicked.connect(self._read_step)
 
@@ -630,11 +631,11 @@ class TutorialPlayer(QWidget):
         self._next_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:1 #00E5FF);
+                    stop:0 #2E9FD6, stop:1 #5CC8F2);
                 color: white; border: none; border-radius: 12px;
                 padding: 11px 26px; font-size: 13px; font-weight: 700;
             }}
-            QPushButton:hover {{ background: #5CE5DC; }}
+            QPushButton:hover {{ background: #9BDDF7; }}
         """)
         self._next_btn.clicked.connect(self._next)
 
@@ -644,7 +645,7 @@ class TutorialPlayer(QWidget):
             self._video_btn.setStyleSheet(f"""
                 QPushButton {{
                     background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                        stop:0 #FF6BC4, stop:1 #B388FF);
+                        stop:0 #FF8FB8, stop:1 #B49CFF);
                     color: white; border: none; border-radius: 12px;
                     padding: 11px 22px; font-size: 13px; font-weight: 700;
                 }}
@@ -748,18 +749,10 @@ class TaskTutorialsScreen(QWidget):
         layout.setSpacing(16)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("📺 Visual Task Tutorials")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("Animated step-by-step guides for daily tasks")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn); hdr.addSpacing(20)
@@ -816,12 +809,12 @@ class TaskTutorialsScreen(QWidget):
         back = QPushButton("← Back to Tutorials")
         back.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
+                background: rgba(46,159,214,0.10); color: {COLORS['teal_deep']};
                 border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
                 padding: 8px 16px; font-size: 12px; font-weight: 600;
                 max-width: 200px;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.22); }}
         """)
         back.clicked.connect(lambda: self._stack.setCurrentIndex(0))
         wl.addWidget(back)

@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal, QThread, QObject
 from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -152,18 +153,10 @@ class AIInsightsScreen(QWidget):
         main.setSpacing(14)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel(f"💡 AI Insights for {self._child_data.get('name', 'Child')}")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("Patterns, wins, and recommendations from real data")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn); hdr.addSpacing(20)
@@ -220,25 +213,25 @@ class AIInsightsScreen(QWidget):
         # Patterns
         if data.get("patterns"):
             self._content_layout.addWidget(self._make_list_card(
-                "🔍 PATTERNS DETECTED", data["patterns"], "#00E5FF"
+                "🔍 PATTERNS DETECTED", data["patterns"], "#5CC8F2"
             ))
 
         # Wins
         if data.get("wins"):
             self._content_layout.addWidget(self._make_list_card(
-                "🌟 WINS", data["wins"], "#00D9A0"
+                "🌟 WINS", data["wins"], "#4CC47A"
             ))
 
         # Concerns
         if data.get("concerns"):
             self._content_layout.addWidget(self._make_list_card(
-                "⚠️ AREAS TO WATCH", data["concerns"], "#FFB73D"
+                "⚠️ AREAS TO WATCH", data["concerns"], "#FFB020"
             ))
 
         # Recommendations
         if data.get("recommendations"):
             self._content_layout.addWidget(self._make_list_card(
-                "💡 RECOMMENDATIONS", data["recommendations"], "#B388FF"
+                "💡 RECOMMENDATIONS", data["recommendations"], "#B49CFF"
             ))
 
         self._content_layout.addStretch()

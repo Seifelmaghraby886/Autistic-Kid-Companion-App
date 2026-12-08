@@ -16,6 +16,7 @@ from PySide6.QtGui import QPainter, QColor, QFont, QPainterPath, QLinearGradient
 from ui.components import GlassCard
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS, get_emotion_color
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -43,7 +44,7 @@ class PINDialog(QDialog):
 
         title = QLabel("🔐 Parent Access")
         title.setAlignment(Qt.AlignCenter)
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         layout.addWidget(title)
 
         sub = QLabel("Enter your PIN")
@@ -59,7 +60,7 @@ class PINDialog(QDialog):
         self._pin_input.setStyleSheet(f"""
             QLineEdit {{
                 background: rgba(255,255,255,0.95);
-                border: 2px solid rgba(0,191,168,0.3);
+                border: 2px solid rgba(46,159,214,0.3);
                 border-radius: 14px; padding: 14px;
                 font-size: 22px; color: {COLORS['text']};
                 letter-spacing: 8px;
@@ -78,11 +79,11 @@ class PINDialog(QDialog):
         cancel = QPushButton("Cancel")
         cancel.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['text_light']};
-                border: 1px solid rgba(0,191,168,0.25); border-radius: 12px;
+                background: rgba(46,159,214,0.10); color: {COLORS['text_light']};
+                border: 1px solid rgba(46,159,214,0.25); border-radius: 12px;
                 padding: 10px 18px;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.22); }}
         """)
         cancel.clicked.connect(self.reject)
 
@@ -242,15 +243,7 @@ class ParentDashboardScreen(QWidget):
         """)
         unlock_btn.clicked.connect(self._try_unlock)
 
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {COLORS['text_light']};
-                border: 1px solid rgba(0,0,0,0.1); border-radius: 12px;
-                padding: 8px 18px; font-size: 13px;
-            }}
-            QPushButton:hover {{ color: {COLORS['teal']}; }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
 
         layout.addWidget(icon)
@@ -278,18 +271,10 @@ class ParentDashboardScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel(f"👨‍👩‍👧 Dashboard — {self._child_data.get('name', 'Child')}")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         hdr.addWidget(back_btn)
         hdr.addSpacing(20)
         hdr.addWidget(title)
@@ -339,7 +324,7 @@ class ParentDashboardScreen(QWidget):
             ("💬", "Chat Messages",      str(len(chats)),
              COLORS["teal_deep"]),
             ("📅", "Total Sessions",     str(len(sessions)),
-             "#B388FF"),
+             "#B49CFF"),
             ("🌿", "Comfort Events",     str(sum(today_summary.get(k, 0)
                                                  for k in ["sadness", "fear", "anger"])),
              "#6B9FE8"),
@@ -368,7 +353,7 @@ class ParentDashboardScreen(QWidget):
         insights_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:0.5 #00E5FF, stop:1 #B388FF);
+                    stop:0 #2E9FD6, stop:0.5 #5CC8F2, stop:1 #B49CFF);
                 color: white; border: none; border-radius: 14px;
                 padding: 13px 28px; font-size: 14px; font-weight: 700;
             }}
@@ -493,11 +478,11 @@ class ParentDashboardScreen(QWidget):
         export_btn = QPushButton("📤  Export All Data (JSON)")
         export_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.15); color: {COLORS['teal_deep']};
+                background: rgba(46,159,214,0.15); color: {COLORS['teal_deep']};
                 border: 1.5px solid {COLORS['teal']}; border-radius: 12px;
                 padding: 12px 24px; font-size: 14px; font-weight: 600;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.30); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.30); }}
         """)
         export_btn.clicked.connect(self._export_data)
         layout.addWidget(export_btn, alignment=Qt.AlignLeft)
@@ -505,11 +490,11 @@ class ParentDashboardScreen(QWidget):
         report_btn = QPushButton("📊  Generate Weekly Report (PDF)")
         report_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(179,136,255,0.15); color: #6B4EBF;
-                border: 1.5px solid #B388FF; border-radius: 12px;
+                background: rgba(180,156,255,0.15); color: #6B4EBF;
+                border: 1.5px solid #B49CFF; border-radius: 12px;
                 padding: 12px 24px; font-size: 14px; font-weight: 600;
             }}
-            QPushButton:hover {{ background: rgba(179,136,255,0.30); }}
+            QPushButton:hover {{ background: rgba(180,156,255,0.30); }}
         """)
         report_btn.clicked.connect(self._generate_report)
         layout.addWidget(report_btn, alignment=Qt.AlignLeft)
@@ -571,7 +556,7 @@ class ParentDashboardScreen(QWidget):
         layout.addLayout(top)
 
         value_lbl = QLabel(value)
-        value_lbl.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {color}; background: transparent;")
+        value_lbl.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {color}; background: transparent;")
         layout.addWidget(value_lbl)
 
         label_lbl = QLabel(label)

@@ -150,6 +150,33 @@ def prepare_audio(audio_bytes: bytes, rate: int = 16000) -> bytes:
         return audio_bytes
 
 
+VAD_WINDOW_BYTES = 8192 * 2       # the voice model looks at the last 0.5 s
+_vad = {"model": None, "failed": False}
+
+
+def speech_probability(pcm16: bytes):
+    """0..1 chance that the newest audio is a human voice, or None when the
+    Silero model (shipped with faster-whisper) can't be loaded."""
+    if _vad["failed"]:
+        return None
+    try:
+        import numpy as np
+        if _vad["model"] is None:
+            from faster_whisper.vad import get_vad_model
+            _vad["model"] = get_vad_model()
+        x = np.frombuffer(pcm16, dtype=np.int16).astype(np.float32) / 32768.0
+        n = (len(x) // 512) * 512
+        if n < 1024:
+            return 0.0
+        x = np.ascontiguousarray(x[-n:], dtype=np.float32)
+        out = _vad["model"](x)
+        return float(np.max(out[-2:]))
+    except Exception as e:
+        _vad["failed"] = True
+        _stt_log(f"voice model unavailable, using loudness: {e}")
+        return None
+
+
 def _cfg() -> dict:
     try:
         import json
@@ -228,8 +255,8 @@ class STTWorker(QObject):
     error_occurred      = Signal(str)
 
     def __init__(self, child_id=None, auto_stop_on_silence=True,
-                 silence_seconds=2.8, max_record_seconds=30,
-                 min_speech_seconds=1.5):
+                 silence_seconds=1.7, max_record_seconds=20,
+                 min_speech_seconds=0.6):
         super().__init__()
         self._child_id = child_id
         self._lang = "en-US"
@@ -324,6 +351,7 @@ class STTWorker(QObject):
             max_chunks = int(self._max_seconds * chunks_per_second)
 
             silence_chunks = 0
+            window = bytearray()
             speech_chunks = 0  # Total chunks where we heard speech
             chunks_recorded = 0
             had_speech = False
@@ -341,10 +369,17 @@ class STTWorker(QObject):
                 normalized = min(1.0, rms / 5000.0)
                 self.volume_level.emit(normalized)
 
-                # VAD: track speech vs silence. Before the child starts, a
-                # chunk must pass the speech threshold; once talking, the
-                # lower keep threshold holds on to soft word endings.
-                if rms >= (keep if had_speech else self._silence_threshold):
+                # VAD: is this chunk speech? The Silero voice model (it tells
+                # a voice from fans, traffic and room noise) decides; loudness
+                # is only the fallback when the model is not available.
+                window.extend(data)
+                del window[:-VAD_WINDOW_BYTES]
+                prob = speech_probability(bytes(window))
+                if prob is None:
+                    talking = rms >= (keep if had_speech else self._silence_threshold)
+                else:
+                    talking = prob >= (0.35 if had_speech else 0.5) and rms >= 60
+                if talking:
                     silence_chunks = 0
                     speech_chunks += 1
                     had_speech = True
@@ -363,7 +398,7 @@ class STTWorker(QObject):
                     accumulated_speech_sec = speech_chunks / chunks_per_second
                     if (silence_chunks >= silence_chunks_needed and
                             speech_duration_chunks >= min_speech_chunks and
-                            accumulated_speech_sec >= 0.25):   # a short "آه" counts
+                            accumulated_speech_sec >= 0.2):    # a short "آه" counts
                         self._recording = False
                         self.auto_stopped.emit()
                         break

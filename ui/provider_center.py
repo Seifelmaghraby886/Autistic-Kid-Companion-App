@@ -17,6 +17,7 @@ from PySide6.QtCore import Qt, Signal
 
 from ui.components import GlassCard, ParticleBackground, ToggleSwitch
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 from core.provider_control import all_states, set_enabled, set_api_key
 
 
@@ -78,17 +79,8 @@ class ProviderCenterScreen(QWidget):
 
         # header: back button + title
         header = QHBoxLayout()
-        back = QPushButton("←  Back")
+        back = back_button("Back")
         back.setCursor(Qt.PointingHandCursor)
-        back.setFixedHeight(46)
-        back.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.12); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 15px;
-                padding: 8px 22px; font-size: 13px; font-weight: 700;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.24); }}
-        """)
         back.clicked.connect(self.go_back.emit)
         header.addWidget(back)
         header.addStretch()
@@ -173,14 +165,14 @@ class ProviderCenterScreen(QWidget):
     @staticmethod
     def _mini_btn_style(primary=False):
         if primary:
-            return ("QPushButton { background: #00BFA8; color: white; border: none;"
+            return ("QPushButton { background: #2E9FD6; color: white; border: none;"
                     " padding: 0px; min-width: 0px; border-radius: 10px; font-size: 12px; font-weight: 700; }"
-                    "QPushButton:hover { background: #00D9A0; }")
-        return ("QPushButton { background: rgba(122,140,170,0.16); color: #5A6F8A;"
+                    "QPushButton:hover { background: #4CC47A; }")
+        return ("QPushButton { background: rgba(122,140,170,0.16); color: #5A5E78;"
                 " border: 1px solid rgba(122,140,170,0.40); border-radius: 10px;"
                 " padding: 0px; min-width: 0px;"
                 " font-size: 11px; font-weight: 700; }"
-                "QPushButton:checked { background: rgba(0,191,168,0.22); color: #1A7FA8; }"
+                "QPushButton:checked { background: rgba(46,159,214,0.22); color: #1E7FB0; }"
                 "QPushButton:hover { background: rgba(122,140,170,0.30); }")
 
     def _row(self, key, name, cfg_key):

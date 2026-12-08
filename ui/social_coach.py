@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal, QThread, QObject
 from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -150,11 +151,11 @@ class ScenarioCard(QWidget):
         self.setStyleSheet(f"""
             QWidget {{
                 background: rgba(255,255,255,0.85);
-                border: 1.5px solid rgba(0,191,168,0.25);
+                border: 1.5px solid rgba(46,159,214,0.25);
                 border-radius: 14px;
             }}
             QWidget:hover {{
-                background: rgba(0,191,168,0.10);
+                background: rgba(46,159,214,0.10);
                 border-color: {COLORS['teal']};
             }}
         """)
@@ -183,18 +184,10 @@ class SocialCoachScreen(QWidget):
         main.setSpacing(14)
 
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self.go_back.emit)
         title = QLabel("🤝 Social Skills Coach")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("Practice tricky social situations with AI")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn); hdr.addSpacing(20)
@@ -252,7 +245,7 @@ class SocialCoachScreen(QWidget):
         self._story_lbl = QLabel("Wanees will help you practice tricky social moments. Pick one from the left! 💚")
         self._story_lbl.setWordWrap(True)
         self._story_lbl.setStyleSheet(f"""
-            background: rgba(0,191,168,0.10);
+            background: rgba(46,159,214,0.10);
             border-left: 4px solid {COLORS['teal']};
             border-radius: 10px;
             padding: 14px 18px;
@@ -284,8 +277,8 @@ class SocialCoachScreen(QWidget):
         self._phrase_card.setAlignment(Qt.AlignCenter)
         self._phrase_card.setStyleSheet(f"""
             background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                stop:0 rgba(0,191,168,0.15), stop:1 rgba(179,136,255,0.15));
-            border: 1.5px solid rgba(0,191,168,0.3);
+                stop:0 rgba(46,159,214,0.15), stop:1 rgba(180,156,255,0.15));
+            border: 1.5px solid rgba(46,159,214,0.3);
             border-radius: 14px;
             padding: 14px;
             font-size: 16px; font-weight: 700;
@@ -340,14 +333,14 @@ class SocialCoachScreen(QWidget):
                 QPushButton {{
                     background: rgba(255,255,255,0.85);
                     color: {COLORS['text']};
-                    border: 1.5px solid rgba(0,191,168,0.25);
+                    border: 1.5px solid rgba(46,159,214,0.25);
                     border-radius: 12px;
                     padding: 12px 18px;
                     font-size: 13px; font-weight: 600;
                     text-align: left;
                 }}
                 QPushButton:hover {{
-                    background: rgba(0,191,168,0.15);
+                    background: rgba(46,159,214,0.15);
                     border-color: {COLORS['teal']};
                 }}
             """)
@@ -363,7 +356,7 @@ class SocialCoachScreen(QWidget):
     def _reveal(self, chosen_idx, best_idx, explanation, phrase):
         if chosen_idx == best_idx:
             self._explanation_lbl.setText(f"✅ Great choice! {explanation}")
-            self._explanation_lbl.setStyleSheet(f"font-size: 13px; color: #00BFA8; font-weight: 600; padding: 8px 0;")
+            self._explanation_lbl.setStyleSheet(f"font-size: 13px; color: #2E9FD6; font-weight: 600; padding: 8px 0;")
             self._face.set_expression("happy")
         else:
             self._explanation_lbl.setText(f"💙 That's okay. The best choice would be #{best_idx + 1}. {explanation}")

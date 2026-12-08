@@ -64,7 +64,7 @@ class QuickAAC(QWidget):
         b.setMinimumWidth(width)
         b.setStyleSheet(f"""
             QPushButton {{
-                background: #FFFFFF; color: #243B53; border: 3px solid {color};
+                background: #FFFFFF; color: #23263A; border: 3px solid {color};
                 border-radius: 22px; font-size: 20px; font-weight: 700; padding: 0 14px;
             }}
             QPushButton:pressed {{ background: #E6F3F5; }}

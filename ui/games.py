@@ -27,13 +27,21 @@ import games as game_store
 from games.engine import GAMES, MemoryGame, QuizGame, tr
 from ui.robot_face import RobotFace
 
-INK = "#243B53"
-BG = "#DDEBF2"
+from ui.kid_ui import Bubble, KidTile, Mascot, back_button, tile_palette
+from ui.styles import COLORS
+
+INK = COLORS["text"]
+BG = COLORS["bg"]
 AUTO_HOME_MS = 45000
+# each game's picture from Wanees's own icon set
+GAME_ICON = {"emotion_match": "smile", "color_sort": "palette", "routine_order": "daycheck",
+             "memory": "cards", "shape_match": "shapes", "animals": "cat", "counting": "count",
+             "opposite": "opposite"}
 
 _T = {
     "title":    {"en": "Games", "ar": "الألعاب"},
     "pick":     {"en": "Which game do you want?", "ar": "عايز تلعب إيه؟"},
+    "cheer":    {"en": "Pick a game, champ!", "ar": "اختار لعبة يا بطل!"},
     "home":     {"en": "Home", "ar": "البيت"},
     "back":     {"en": "Back", "ar": "رجوع"},
     "start":    {"en": "Start", "ar": "يلا نبدأ"},
@@ -53,14 +61,18 @@ def _t(key, lang):
     return tr(_T[key], lang)
 
 
-def _card_css(color, font=22, radius=24, border=3):
+def _card_css(color, font=22, radius=28, border=3):
+    """A pastel picture-card button; a thicker border marks the right answer."""
+    face, edge, pressed = tile_palette(color)
+    ring = f"border: {border}px solid {edge};" if border > 3 else "border: none;"
     return f"""
         QPushButton {{
-            background: #FFFFFF; color: {INK}; border: {border}px solid {color};
-            border-radius: {radius}px; font-size: {font}px; font-weight: 700; padding: 8px;
+            background: {face}; color: {INK}; {ring}
+            border-bottom: 7px solid {edge};
+            border-radius: {radius}px; font-size: {font}px; font-weight: 800; padding: 8px;
         }}
-        QPushButton:pressed {{ background: #E6F3F5; }}
-        QPushButton:disabled {{ background: #EEF2F5; color: #A9B6C4; border-color: #D5DEE6; }}
+        QPushButton:pressed {{ background: {pressed}; border-bottom: 2px solid {edge}; }}
+        QPushButton:disabled {{ background: #F1ECE3; color: #B5B0A6; border-bottom-color: #E2DACC; }}
     """
 
 
@@ -80,7 +92,7 @@ class _Dots(QLabel):
     def set_progress(self, done, total):
         self.setText("  ".join("●" if i < done else "○" for i in range(total)))
         self.setAlignment(Qt.AlignCenter)
-        self.setStyleSheet("font-size: 22px; color: #38B8B0; background: transparent;")
+        self.setStyleSheet("font-size: 24px; color: #2E9FD6; background: transparent;")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -284,19 +296,24 @@ class GamesScreen(QWidget):
         root.setSpacing(0)
 
         bar = QHBoxLayout()
-        bar.setContentsMargins(24, 16, 24, 6)
-        self._back = QPushButton()
-        self._back.setFixedHeight(64)
-        self._back.setMinimumWidth(170)
+        bar.setContentsMargins(32, 22, 32, 10)
+        self._back = back_button("", self._lang == "ar")
+        self._back.setMinimumWidth(150)
         self._back.setFocusPolicy(Qt.NoFocus)
-        self._back.setStyleSheet(_card_css("#38B8B0", 20, 20))
         self._back.clicked.connect(self._on_back)
         self._title = QLabel("")
-        self._title.setStyleSheet(f"font-size: 28px; font-weight: 800; color: {INK}; background: transparent;")
+        self._title.setStyleSheet(f"font-size: 50px; font-weight: 800; color: {INK}; background: transparent;")
+        self._cheer = QWidget()
+        cheer = QHBoxLayout(self._cheer)
+        cheer.setContentsMargins(0, 0, 0, 0)
+        cheer.setSpacing(12)
+        cheer.addWidget(Bubble(_t("cheer", self._glang), size=28), 0, Qt.AlignVCenter)
+        cheer.addWidget(Mascot("laugh", 104), 0, Qt.AlignVCenter)
         bar.addWidget(self._back)
         bar.addSpacing(20)
         bar.addWidget(self._title)
         bar.addStretch()
+        bar.addWidget(self._cheer)
         root.addLayout(bar)
 
         self._stack = QStackedWidget()
@@ -309,6 +326,8 @@ class GamesScreen(QWidget):
         self._done = self._build_done()
         for w in (self._lobby, self._intro, self._play, self._done):
             self._stack.addWidget(w)
+        self._stack.currentChanged.connect(
+            lambda i: self._cheer.setVisible(self._stack.widget(i) is self._lobby))
 
         self._auto_home = QTimer(self)
         self._auto_home.setSingleShot(True)
@@ -347,15 +366,15 @@ class GamesScreen(QWidget):
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(40, 10, 40, 104)
-        sub = QLabel(_t("pick", self._glang))
-        sub.setAlignment(Qt.AlignCenter)
-        sub.setStyleSheet(f"font-size: 24px; font-weight: 600; color: {INK}; background: transparent;")
-        v.addWidget(sub)
+        v.addSpacing(10)       # the cheer bubble in the header asks "pick a game"
         grid = QGridLayout()
         grid.setSpacing(18)
         self._lobby_buttons = {}
         for i, g in enumerate(GAMES):
-            b = _big_button("", g.color, min_h=170, font=22)
+            b = KidTile(g.key, GAME_ICON.get(g.key, g.emoji), tr(g.title, self._glang), g.color,
+                        subtitle="☆☆☆")
+            b.setMinimumHeight(190)
+            b._sub.setStyleSheet("font-size: 24px; color: #E0A11B; background: transparent; border: none;")
             b.clicked.connect(lambda _=False, cls=g: self._show_intro(cls))
             grid.addWidget(b, i // 4, i % 4)
             self._lobby_buttons[g.key] = (b, g)
@@ -365,14 +384,14 @@ class GamesScreen(QWidget):
     def _refresh_lobby(self):
         for key, (b, g) in self._lobby_buttons.items():
             level = game_store.get_level(self._child_id, key)
-            b.setText(f"{g.emoji}\n{tr(g.title, self._glang)}\n{'★' * level}{'☆' * (3 - level)}")
+            b._sub.setText(f"{'★' * level}{'☆' * (3 - level)}")
 
     def _show_lobby(self, announce=True):
         self._auto_home.stop()
         self._clear_play()
         self._refresh_lobby()
-        self._title.setText("🎮  " + _t("title", self._glang))
-        self._back.setText("🏠  " + _t("home", self._glang))
+        self._title.setText(_t("title", self._glang))
+        self._back.setText(_t("home", self._glang))
         self._stack.setCurrentWidget(self._lobby)
         if announce:
             self._say(_t("pick", self._glang), "happy")
@@ -407,7 +426,7 @@ class GamesScreen(QWidget):
         self._game_cls = game_cls
         how = tr(game_cls.how, self._glang)
         self._title.setText(f"{game_cls.emoji}  {tr(game_cls.title, self._glang)}")
-        self._back.setText("⬅️  " + _t("back", self._glang))
+        self._back.setText(_t("back", self._glang))
         self._intro_how.setText(how)
         # a picture of what to do: look at the thing, then tap a choice
         self._intro_demo.setText(f"{game_cls.emoji}   ➜   👆")
@@ -487,7 +506,7 @@ class GamesScreen(QWidget):
         self._done_stars.setText("★" * stars + "☆" * (3 - stars))
         self._done_text.setText(_t("done", self._glang))
         self._done_face.set_expression("excited" if stars == 3 else "happy")
-        self._back.setText("🏠  " + _t("home", self._glang))
+        self._back.setText(_t("home", self._glang))
         self._stack.setCurrentWidget(self._done)
         self._sfx("complete")
         QTimer.singleShot(900, self, lambda: self._say(praise, "excited" if stars == 3 else "happy"))

@@ -14,6 +14,7 @@ from PySide6.QtGui import QPainter, QColor, QFont, QPen, QPainterPath, QLinearGr
 from ui.components import GlassCard, WaneesFaceWidget
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 import database.db_manager as db
 
 
@@ -150,11 +151,11 @@ class MusicPlayerScreen(QWidget):
 
     SOUNDS = [
         ("brown_noise", "Brown Noise",    "Deep calming rumble — best for focus", "#7B6EC4", "🌫️"),
-        ("pink_noise",  "Pink Noise",     "Softer rainfall-like static",          "#FF6BC4", "🌸"),
-        ("ocean",       "Ocean Waves",    "Rhythmic gentle waves",                "#1A7FA8", "🌊"),
-        ("rain",        "Gentle Rain",    "Soft rain with droplet pings",         "#5CE5DC", "🌧️"),
-        ("ambient",     "Ambient Pad",    "Slow harmonic chord music",            "#B388FF", "🎵"),
-        ("om",          "Humming Tone",   "Deep continuous hum — meditation",     "#00BFA8", "🕉️"),
+        ("pink_noise",  "Pink Noise",     "Softer rainfall-like static",          "#FF8FB8", "🌸"),
+        ("ocean",       "Ocean Waves",    "Rhythmic gentle waves",                "#1E7FB0", "🌊"),
+        ("rain",        "Gentle Rain",    "Soft rain with droplet pings",         "#9BDDF7", "🌧️"),
+        ("ambient",     "Ambient Pad",    "Slow harmonic chord music",            "#B49CFF", "🎵"),
+        ("om",          "Humming Tone",   "Deep continuous hum — meditation",     "#2E9FD6", "🕉️"),
     ]
 
     def __init__(self, child_id, parent=None):
@@ -176,18 +177,10 @@ class MusicPlayerScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self._on_back)
         title = QLabel("🎵 Sound Garden")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("Autism-friendly calming sounds — brown noise, ocean, rain")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn); hdr.addSpacing(20)

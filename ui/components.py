@@ -23,22 +23,15 @@ from ui.styles import COLORS, get_emotion_color
 #  Glass Card
 # ══════════════════════════════════════════════════════════════
 class GlassCard(QFrame):
+    """A flat white storybook card with a soft warm edge underneath
+    (name kept from the old glass design so every screen keeps working)."""
+
     def __init__(self, parent=None, dark=False, radius=20, hover_lift=True):
         super().__init__(parent)
         self._dark = dark
-        self._radius = radius
+        self._radius = max(18, radius)
         self._hover_lift = hover_lift
         self._hover = False
-        self._opacity = 0.80
-        self.setMouseTracking(True)
-        self._setup_shadow()
-
-    def _setup_shadow(self):
-        shadow = QGraphicsDropShadowEffect(self)
-        shadow.setBlurRadius(30)
-        shadow.setOffset(0, 8)
-        shadow.setColor(QColor(56, 184, 176, 40))
-        self.setGraphicsEffect(shadow)
 
     def enterEvent(self, event):
         if self._hover_lift:
@@ -52,58 +45,29 @@ class GlassCard(QFrame):
         super().leaveEvent(event)
 
     def paintEvent(self, event):
+        """A sticker card: dark outline and a chunky shadow edge underneath."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        rect = self.rect()
-
-        if self._dark:
-            # Dark glass — fully opaque navy
-            base_grad = QLinearGradient(0, 0, 0, rect.height())
-            base_grad.setColorAt(0, QColor(22, 32, 58, 255))
-            base_grad.setColorAt(1, QColor(15, 22, 42, 255))
-            base_fill = base_grad
-        else:
-            base_fill = QColor(255, 255, 255, 230 if self._hover else 215)
-
-        path = QPainterPath()
-        path.addRoundedRect(rect.x(), rect.y(),
-                            rect.width(), rect.height(),
-                            self._radius, self._radius)
-
-        painter.fillPath(path, base_fill)
-
-        # Shine band
-        if not self._dark:
-            shine = QLinearGradient(0, 0, 0, rect.height() * 0.5)
-            shine.setColorAt(0, QColor(255, 255, 255, 80 if self._hover else 55))
-            shine.setColorAt(0.5, QColor(0, 229, 255, 12))
-            shine.setColorAt(1, QColor(255, 255, 255, 0))
-            painter.fillPath(path, shine)
-        else:
-            # Subtle inner glow on dark
-            shine = QLinearGradient(0, 0, 0, rect.height() * 0.4)
-            shine.setColorAt(0, QColor(0, 229, 255, 25))
-            shine.setColorAt(1, QColor(0, 0, 0, 0))
-            painter.fillPath(path, shine)
-
-        # Border
-        if self._hover and self._hover_lift:
-            grad = QLinearGradient(0, 0, rect.width(), rect.height())
-            grad.setColorAt(0, QColor(0, 191, 168, 220))
-            grad.setColorAt(0.5, QColor(0, 229, 255, 220))
-            grad.setColorAt(1, QColor(179, 136, 255, 220))
-            from PySide6.QtGui import QBrush
-            pen = QPen(QBrush(grad), 2)
-            painter.setPen(pen)
-            painter.drawPath(path)
-        else:
-            if self._dark:
-                border_color = QColor(0, 229, 255, 70)
-            else:
-                border_color = QColor(0, 191, 168, 70)
-            pen = QPen(border_color, 1.5)
-            painter.setPen(pen)
-            painter.drawPath(path)
+        r = self.rect()
+        ink = QColor("#23263A")
+        edge = 7
+        rr = self._radius
+        painter.setPen(Qt.NoPen)
+        shadow = QPainterPath()
+        shadow.addRoundedRect(r.x() + 2, r.y() + edge + 2, r.width() - 4, r.height() - edge - 4, rr, rr)
+        painter.fillPath(shadow, ink)
+        top = QPainterPath()
+        top.addRoundedRect(r.x() + 2, r.y() + 2, r.width() - 4, r.height() - edge - 4, rr, rr)
+        painter.fillPath(top, QColor("#30344C") if self._dark else QColor("#FFFFFF"))
+        painter.setPen(QPen(ink, 3.5))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawPath(top)
+        if self._hover and self._hover_lift and not self._dark:
+            painter.setPen(QPen(QColor("#FFD23F"), 3))
+            inner = QPainterPath()
+            inner.addRoundedRect(r.x() + 6, r.y() + 6, r.width() - 12, r.height() - edge - 12,
+                                 rr - 4, rr - 4)
+            painter.drawPath(inner)
 
 
 # ══════════════════════════════════════════════════════════════
@@ -132,7 +96,7 @@ class _LegacyARIAFaceWidget(QWidget):
         "anger":     {"eye": "angry",   "mouth": "frown",    "color": "#E8956D"},
         "listening": {"eye": "curious", "mouth": "neutral",  "color": "#5CCFCA"},
         "sleepy":    {"eye": "sleepy",  "mouth": "small",    "color": "#A8B8D0"},
-        "comfort":   {"eye": "kind",    "mouth": "soft",     "color": "#D8C8FF"},
+        "comfort":   {"eye": "kind",    "mouth": "soft",     "color": "#E6DEFF"},
     }
 
     def __init__(self, parent=None, size=200):
@@ -707,71 +671,19 @@ class SidebarButton(QPushButton):
 #  Particle Background  (subtle floating dots)
 # ══════════════════════════════════════════════════════════════
 class ParticleBackground(QWidget):
+    """Still page background (the floating particles were removed: moving
+    dots distract and can upset autistic children)."""
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self._particles = []
-        import random
-        # Mix of teal and purple particles for futuristic feel
-        for _ in range(28):
-            hue = random.choice([176, 195, 270, 285])
-            self._particles.append({
-                "x": random.uniform(0, 1),
-                "y": random.uniform(0, 1),
-                "r": random.uniform(2, 7),
-                "dx": random.uniform(-0.0004, 0.0004),
-                "dy": random.uniform(-0.0003, 0.0001),
-                "alpha": random.randint(25, 75),
-                "hue": hue,
-                "pulse": random.uniform(0, math.pi * 2),
-            })
-        self._t = 0.0
-        self._timer = QTimer(self)
-        self._timer.timeout.connect(self._update_particles)
-        # Sensory accommodation — see ui.styles.reduce_motion.
-        from ui.styles import reduce_motion
-        if not reduce_motion():
-            self._timer.start(40)
-
-    def _update_particles(self):
-        self._t += 0.02
-        for p in self._particles:
-            p["x"] = (p["x"] + p["dx"]) % 1.0
-            p["y"] = (p["y"] + p["dy"]) % 1.0
-            p["pulse"] += 0.04
-        self.update()
 
     def paintEvent(self, event):
+        from ui.animated_bg import paint_paper
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
-
-        # Subtle grid pattern (futuristic feel)
-        grid_color = QColor(0, 191, 168, 8)
-        painter.setPen(QPen(grid_color, 1))
-        spacing = 60
-        for x in range(0, w, spacing):
-            painter.drawLine(x, 0, x, h)
-        for y in range(0, h, spacing):
-            painter.drawLine(0, y, w, y)
-
-        # Particles with pulse + glow
-        for p in self._particles:
-            x, y = p["x"] * w, p["y"] * h
-            pulse = (math.sin(p["pulse"]) + 1) / 2
-            alpha = int(p["alpha"] * (0.6 + pulse * 0.4))
-            r = p["r"] * (0.85 + pulse * 0.3)
-            c = QColor.fromHsl(p["hue"], 200, 160)
-            c.setAlpha(alpha)
-            # Outer glow
-            glow = QColor(c)
-            glow.setAlpha(alpha // 3)
-            painter.setBrush(glow)
-            painter.setPen(Qt.NoPen)
-            painter.drawEllipse(QPointF(x, y), r * 2.5, r * 2.5)
-            # Core
-            painter.setBrush(c)
-            painter.drawEllipse(QPointF(x, y), r, r)
+        paint_paper(painter, self.width(), self.height())
+        painter.end()
 
 
 # ══════════════════════════════════════════════════════════════

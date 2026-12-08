@@ -49,6 +49,19 @@ _COMFORT_OFFER = {
 }
 
 
+def _warm_up_ai():
+    """Load the AI code and open the connection while Wanees says hello,
+    so the child's first sentence is answered as fast as the rest."""
+    t0 = time.time()
+    try:
+        import ai.multi_provider  # noqa: F401
+        import groq  # noqa: F401
+        from ai import egyptian_polish  # noqa: F401
+    except Exception:
+        pass
+    _log(f"AI ready in {time.time() - t0:.1f}s")
+
+
 def _fallback_reply(lang: str) -> dict:
     return {
         "reply": _OFFLINE.get(lang, _OFFLINE["en"]),
@@ -150,6 +163,7 @@ class ConversationEngine(QObject):
             pass
         self._seed_memory()
         self._greet()
+        threading.Thread(target=_warm_up_ai, name="ai-warmup", daemon=True).start()
 
     def shutdown(self):
         _log("ConversationEngine.shutdown()")
@@ -297,14 +311,25 @@ class ConversationEngine(QObject):
 
     # ── listening loop ───────────────────────────────────────────────
     def _listen(self):
-        if not self._active or not self.mic_allowed():
+        if not self._active:
+            _log("listen skipped — voice is paused (another screen is open)")
+            return
+        if not self.mic_allowed():
+            _log("listen skipped — a parent switched the microphone off")
             return
         try:
             from core.robot_state import get_state_machine
-            if not get_state_machine().can_listen():
-                return               # never open the mic while Wanees speaks
+            sm = get_state_machine()
+            if not sm.can_listen():
+                # never open the mic while Wanees speaks; try again shortly
+                _log(f"listen waiting — robot is {sm.state.value}")
+                self._listen_retry = getattr(self, "_listen_retry", 0) + 1
+                if self._listen_retry <= 20:
+                    QTimer.singleShot(250, self._listen)
+                return
         except Exception:
             pass
+        self._listen_retry = 0
         self._auto.listen()
 
     def _auto_listen(self):
@@ -560,6 +585,22 @@ class ConversationEngine(QObject):
             self._after_speech()
 
     def _after_speech(self):
+        # Speaking is over: end the SPEAKING phase FIRST. The robot refuses to
+        # open the microphone while it is speaking (so it never hears
+        # itself); re-arming before this step was silently refused, which left
+        # the child with no way to answer.
+        self._speaking = False
+        if self._auto.state == ListenState.THINKING:
+            # an answer is on its way (the child spoke or typed meanwhile):
+            # wait for it instead of opening the mic — it would hear the reply
+            return
+        if self._auto.state == ListenState.SPEAKING or self._auto.state == ListenState.GREETING:
+            self._auto.set_state(ListenState.IDLE)
+        try:
+            from core.robot_state import get_state_machine
+            get_state_machine().set_voice(None, "speech finished")
+        except Exception:
+            pass
         if self._pending_comfort:
             self._pending_comfort = False
             self._auto.set_state(ListenState.COMFORT)
@@ -586,6 +627,11 @@ class ConversationEngine(QObject):
         text = (text or "").strip()
         if not text:
             return
+        _log(f"typed input: {text!r}")
+        if self._speaking:                   # typing interrupts Wanees, like speaking does
+            self._speaking = False
+            self._stop_speech()
+        self._auto._stop_stt()               # no open mic while the answer comes
         self.user_said.emit(text)
         kind, payload = route(text)
         if kind == "navigate":

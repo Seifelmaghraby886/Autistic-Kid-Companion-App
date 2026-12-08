@@ -16,6 +16,7 @@ from ui.components import GlassCard
 from ui.wanees_face_v2 import WaneesFaceV2
 from ui.animated_bg import MeshBackground
 from ui.styles import MAIN_STYLE, COLORS
+from ui.kid_ui import back_button
 from biometric.heart_rate import HeartRateStream, fuse_face_and_biometric, child_resting_range
 import database.db_manager as db
 
@@ -52,7 +53,7 @@ class HRGraph(QWidget):
         painter.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         # bg
-        painter.fillRect(0, 0, w, h, QColor("#0A1428"))
+        painter.fillRect(0, 0, w, h, QColor("#23263A"))
         # grid
         painter.setPen(QPen(QColor(0, 191, 168, 30), 1))
         for i in range(1, 5):
@@ -100,7 +101,7 @@ class HRGraph(QWidget):
             last_x = (len(self._values) - 1) * step
             last_y = h - h * (last_v - 40) / 140
             pulse = (math.sin(self._t * 4) + 1) / 2
-            glow = QColor("#FF6BC4")
+            glow = QColor("#FF8FB8")
             glow.setAlpha(int(80 + 120 * pulse))
             painter.setBrush(glow)
             painter.setPen(Qt.NoPen)
@@ -151,7 +152,7 @@ class HeartIcon(QWidget):
         r = 32 * scale
         # Glow
         for i, alpha in [(12, 30), (6, 80)]:
-            glow = QColor("#FF6BC4")
+            glow = QColor("#FF8FB8")
             glow.setAlpha(alpha)
             painter.setBrush(glow)
             painter.setPen(Qt.NoPen)
@@ -203,18 +204,10 @@ class BiometricScreen(QWidget):
 
         # Header
         hdr = QHBoxLayout()
-        back_btn = QPushButton("← Back")
-        back_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
-                border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
-                padding: 8px 16px; font-size: 12px; font-weight: 600;
-            }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
-        """)
+        back_btn = back_button("Back")
         back_btn.clicked.connect(self._on_back)
         title = QLabel("❤️  Biometric Monitor")
-        title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {COLORS['text']};")
+        title.setStyleSheet(f"font-size: 30px; font-weight: 800; color: {COLORS['text']};")
         sub = QLabel("Heart rate + HRV + multimodal emotion fusion")
         sub.setStyleSheet(f"font-size: 13px; color: {COLORS['text_light']};")
         hdr.addWidget(back_btn); hdr.addSpacing(20)
@@ -277,11 +270,11 @@ class BiometricScreen(QWidget):
         import_btn = QPushButton("📂 Import Apple Watch CSV")
         import_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(0,191,168,0.10); color: {COLORS['teal_deep']};
+                background: rgba(46,159,214,0.10); color: {COLORS['teal_deep']};
                 border: 1.5px solid {COLORS['teal']}; border-radius: 10px;
                 padding: 9px 14px; font-size: 12px; font-weight: 600;
             }}
-            QPushButton:hover {{ background: rgba(0,191,168,0.22); }}
+            QPushButton:hover {{ background: rgba(46,159,214,0.22); }}
         """)
         import_btn.clicked.connect(self._import_csv)
         btn_row.addWidget(import_btn)
@@ -292,11 +285,11 @@ class BiometricScreen(QWidget):
         self._start_btn.setStyleSheet(f"""
             QPushButton {{
                 background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
-                    stop:0 #00BFA8, stop:1 #00E5FF);
+                    stop:0 #2E9FD6, stop:1 #5CC8F2);
                 color: white; border: none; border-radius: 12px;
                 padding: 11px 22px; font-size: 13px; font-weight: 700;
             }}
-            QPushButton:hover {{ background: #5CE5DC; }}
+            QPushButton:hover {{ background: #9BDDF7; }}
         """)
         self._start_btn.clicked.connect(self._toggle_stream)
         ctrl_row.addWidget(self._start_btn)
@@ -403,9 +396,9 @@ class BiometricScreen(QWidget):
                                         stress, self._age)
         self._verdict_lbl.setText(fused["emotion"].title())
         color = {
-            "calm": COLORS["teal"], "happy": "#00D9A0", "neutral": COLORS["teal"],
-            "sad": "#6B9FE8", "fear": "#A695FF", "anger": "#FF8B5C",
-            "surprise": "#FFD840", "comfort": "#FF6BC4",
+            "calm": COLORS["teal"], "happy": "#4CC47A", "neutral": COLORS["teal"],
+            "sad": "#6B9FE8", "fear": "#9B82F0", "anger": "#F08A5D",
+            "surprise": "#FFD23F", "comfort": "#FF8FB8",
         }.get(fused["emotion"], COLORS["teal_deep"])
         self._verdict_lbl.setStyleSheet(f"font-size: 28px; font-weight: 800; color: {color};")
         self._face.set_expression(fused["emotion"])

@@ -16,12 +16,12 @@ YOUTUBE_EMBED_HTML = """
 <html>
 <head>
 <style>
-  body {{ margin: 0; padding: 0; background: #0A1428; overflow: hidden; }}
+  body {{ margin: 0; padding: 0; background: #23263A; overflow: hidden; }}
   .video-wrap {{
     position: relative;
     width: 100%;
     height: 100vh;
-    background: #0A1428;
+    background: #23263A;
   }}
   iframe {{
     position: absolute;
@@ -72,7 +72,7 @@ class YouTubePlayerDialog(QDialog):
         close_btn.setStyleSheet(f"""
             QPushButton {{
                 background: rgba(255,107,126,0.20);
-                color: #FF6B7E;
+                color: #FF6B6B;
                 border: 1px solid rgba(255,107,126,0.4);
                 border-radius: 10px;
                 padding: 8px 16px;
