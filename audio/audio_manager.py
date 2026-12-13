@@ -63,6 +63,7 @@ def synth_sfx(name) -> np.ndarray:
 class AudioManager:
     def __init__(self):
         self._lock = threading.RLock()
+        self._ambient_play = 0          # counts ambient sounds started
         self._ready = False
         self._device = None            # None = system default output
         self._prefs = {}
@@ -173,6 +174,7 @@ class AudioManager:
             ch = self._channel(0)
             ch.set_volume(vol)
             ch.play(sound, loops=loops, fade_ms=600)     # no sudden onset
+            self._ambient_play += 1
             return True
 
     def set_ambient_gain(self, gain):
@@ -191,6 +193,19 @@ class AudioManager:
                 self._channel(0).fadeout(fade_ms)
             except Exception:
                 pass
+            # SDL can lose a fade-out requested during the fade-in, and the
+            # sound would then play on: make sure it ends.
+            t = threading.Timer(fade_ms / 1000 + 0.05, self._end_ambient, (self._ambient_play,))
+            t.daemon = True
+            t.start()
+
+    def _end_ambient(self, play_id):
+        with self._lock:
+            if play_id == self._ambient_play:       # not replaced by a newer sound
+                try:
+                    self._channel(0).stop()
+                except Exception:
+                    pass
 
     def _apply_ambient_volume(self):
         if self._ready:

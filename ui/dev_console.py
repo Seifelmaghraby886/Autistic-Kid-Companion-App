@@ -105,6 +105,9 @@ class DevConsole(QWidget):
             b = QPushButton(label)
             b.clicked.connect(fn)
             top.addWidget(b)
+        lab = QPushButton("Test Lab")
+        lab.clicked.connect(self._open_lab)
+        top.addWidget(lab)
         self._on_top = QCheckBox("on top")
         self._on_top.toggled.connect(self._set_on_top)
         top.addWidget(self._on_top)
@@ -236,6 +239,15 @@ class DevConsole(QWidget):
                 lines.append(f"{stamp} {KIND_STYLE.get(e.kind, ('?',))[0]} [{e.thread}] {e.text}")
             Path(path).write_text("\n".join(lines), encoding="utf-8")
             devlog.push("event", f"dev log saved to {path}")
+
+    def _open_lab(self):
+        try:
+            from ui.test_lab import open_lab
+            eng = self._engine()
+            import database.db_manager as db
+            open_lab(getattr(eng, "child_id", None) or db.get_setting("active_child_id"))
+        except Exception as e:
+            devlog.push("error", f"Test Lab failed to open: {e}")
 
     def _set_on_top(self, on):
         self.setWindowFlag(Qt.WindowStaysOnTopHint, on)

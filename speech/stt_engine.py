@@ -89,6 +89,8 @@ def keyterms_for(child_id) -> list:
 _HALLUCINATIONS = ("ترجمة نانسي قنقر", "اشتركوا في القناة", "اشترك في القناة",
                    "شكرا للمشاهدة", "شكراً للمشاهدة", "سبحان الله وبحمده",
                    "thanks for watching", "thank you for watching", "subscribe")
+# EgypTalk invents this on silence; a child may really say it inside a sentence.
+_HALLUCINATED_ALONE = ("نهايه الدرس", "نهاية الدرس")
 
 
 def clean_transcript(text: str) -> str:
@@ -102,6 +104,8 @@ def clean_transcript(text: str) -> str:
             low = low.replace(h, " ")
             t = re.sub(re.escape(h), " ", t, flags=re.I)
     t = " ".join(t.split()).strip(" .،,")
+    if t in _HALLUCINATED_ALONE:
+        return ""
     return t if re.search(r"\w", t) else ""
 
 
@@ -177,6 +181,24 @@ def speech_probability(pcm16: bytes):
         return None
 
 
+STT_ENGINES = {          # key -> label shown to the parent/developer
+    "elevenlabs": "ElevenLabs Scribe (online, best accuracy)",
+    "egyptalk":   "EgypTalk-ASR (offline, Egyptian, fast)",
+    "whisper":    "Whisper (offline, slower)",
+    "google":     "Google (online, free)",
+}
+
+
+def stt_order(lang: str) -> list:
+    """Engines to try, in order. Set from the Test Lab as "stt_order"."""
+    order = _cfg().get("stt_order")
+    if isinstance(order, list) and order:
+        return [e for e in order if e in STT_ENGINES]
+    if (lang or "").startswith("ar"):
+        return ["elevenlabs", "egyptalk", "whisper", "google"]
+    return ["google", "whisper", "elevenlabs"]
+
+
 def _cfg() -> dict:
     try:
         import json
@@ -216,10 +238,10 @@ def _whisper_model_size(lang: str) -> str:
     return "medium" if lang == "ar" else "small"
 
 
-def _get_whisper_model(lang_code: str):
+def _get_whisper_model(lang_code: str, size=None):
     """Load (once) and cache the Whisper model for this language."""
     lang = lang_code.split("-")[0]
-    model_size = _whisper_model_size(lang)
+    model_size = size or _whisper_model_size(lang)
 
     if model_size in _whisper_models:
         return _whisper_models[model_size]
@@ -478,31 +500,18 @@ class STTWorker(QObject):
                 wf.setframerate(self._sample_rate)
                 wf.writeframes(normalized)
 
-            # ElevenLabs Scribe is by far the best for Egyptian Arabic;
-            # Whisper (offline) and Google are fallbacks. The Provider Control
-            # Center can switch any of the three off live.
-            try:
-                from core.provider_control import is_enabled
-                eleven_on = is_enabled("stt_elevenlabs")
-                whisper_on = is_enabled("stt_whisper")
-                google_on = is_enabled("stt_google")
-            except Exception:
-                eleven_on = whisper_on = google_on = True
-
-            is_arabic = self._lang.startswith("ar")
-            order = (["elevenlabs", "whisper", "google"] if is_arabic
-                     else ["google", "whisper", "elevenlabs"])
+            # The engines are tried in the order the parent/developer chose
+            # in the Test Lab ("stt_order"); the first one that hears words
+            # wins. Each can also be switched off in the Provider Center.
+            order = stt_order(self._lang)
             text, used = "", ""
             for engine in order:
                 if text:
                     break
-                if engine == "elevenlabs" and eleven_on:
-                    text, used = self._try_elevenlabs(tmp.name), "elevenlabs"
-                elif engine == "whisper" and whisper_on:
-                    text, used = self._try_whisper(tmp.name), "whisper"
-                elif engine == "google" and google_on:
-                    text, used = self._try_google(tmp.name), "google"
-                text = clean_transcript(text)
+                t0 = time.time()
+                text = clean_transcript(self.run_engine(engine, tmp.name))
+                if text:
+                    used = f"{engine} in {time.time() - t0:.2f}s"
             if text:
                 _stt_log(f"STT via {used}: {text!r}")
 
@@ -515,6 +524,44 @@ class STTWorker(QObject):
             print(f"[Transcribe error: {e}]")
             self.transcription_ready.emit("")
 
+    def run_engine(self, engine, audio_path, options=None):
+        """Transcribe with one named engine ("" if it is off or unavailable).
+        options (Test Lab): {"scribe_model": ..., "whisper_size": ...}"""
+        options = options or {}
+        try:
+            from core.provider_control import is_enabled
+        except Exception:
+            def is_enabled(_k):
+                return True
+        if engine in ("elevenlabs", "scribe", "scribe_v1", "scribe_v2"):
+            if not is_enabled("stt_elevenlabs") and not options.get("force"):
+                return ""
+            model = options.get("scribe_model") or ({"scribe_v1": "scribe_v1",
+                                                     "scribe_v2": "scribe_v2"}.get(engine))
+            return self._try_elevenlabs(audio_path, model)
+        if engine == "egyptalk":
+            if not is_enabled("stt_egyptalk") and not options.get("force"):
+                return ""
+            return self._try_egyptalk(audio_path, wait=bool(options.get("force")))
+        if engine == "whisper":
+            if not is_enabled("stt_whisper") and not options.get("force"):
+                return ""
+            return self._try_whisper(audio_path, options.get("whisper_size"))
+        if engine == "google":
+            if not is_enabled("stt_google") and not options.get("force"):
+                return ""
+            return self._try_google(audio_path)
+        return ""
+
+    def _try_egyptalk(self, audio_path, wait=False):
+        """EgypTalk-ASR-v2: offline Egyptian Arabic (speech/egyptalk.py)."""
+        try:
+            from speech import egyptalk
+            return egyptalk.transcribe(audio_path, _cfg(), wait=wait)
+        except Exception as e:
+            _stt_log(f"EgypTalk STT failed: {e}")
+            return ""
+
     def _try_google(self, audio_path):
         try:
             import speech_recognition as sr
@@ -526,7 +573,7 @@ class STTWorker(QObject):
             print(f"[Google STT failed: {e}]")
             return ""
 
-    def _try_elevenlabs(self, audio_path):
+    def _try_elevenlabs(self, audio_path, model=None):
         """ElevenLabs Scribe STT — excellent Egyptian Arabic. Needs an API key."""
         try:
             from pathlib import Path
@@ -535,7 +582,7 @@ class STTWorker(QObject):
             if not key:
                 return ""
             import requests
-            fields = self._scribe_fields(cfg)
+            fields = self._scribe_fields(dict(cfg, elevenlabs_stt_model=model) if model else cfg)
             suffix = Path(audio_path).suffix.lower() or ".wav"
             mime = {".wav": "audio/wav", ".mp3": "audio/mpeg"}.get(suffix, "audio/wav")
             resp = None
@@ -580,10 +627,10 @@ class STTWorker(QObject):
             fields += [("keyterms", t) for t in keyterms_for(self._child_id)]
         return fields
 
-    def _try_whisper(self, audio_path):
+    def _try_whisper(self, audio_path, size=None):
         """Use cached Whisper model (loaded once) with dialect prompt."""
         try:
-            model = _get_whisper_model(self._lang)
+            model = _get_whisper_model(self._lang, size)
             if model is None:
                 return ""
 

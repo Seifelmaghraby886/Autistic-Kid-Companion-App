@@ -32,6 +32,7 @@ DEFAULT_PROVIDERS = {
     "tts_pyttsx3":    True,
     # Listening (STT)
     "stt_elevenlabs": True,
+    "stt_egyptalk":   True,
     "stt_whisper":    True,
     "stt_google":     True,
 }

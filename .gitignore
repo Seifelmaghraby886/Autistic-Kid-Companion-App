@@ -69,3 +69,8 @@ database/aria.db-shm
 # Wanees runtime data
 data/speech_cache/
 data/voice_samples/
+
+# Gemini TTS lab: generated audio and private key file
+tools/gemini_tts_lab/samples/
+tools/gemini_tts_lab/.env
+tools/gemini_tts_lab/run_*.log

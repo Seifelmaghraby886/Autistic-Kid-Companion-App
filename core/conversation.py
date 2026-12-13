@@ -518,7 +518,8 @@ class ConversationEngine(QObject):
                             comfort_mode=bool(resp.get("comfort_mode")))
             except Exception:
                 pass
-        mu = resp.get("memory_update") if remember else None
+        # distress goes to the parent, never into the robot's notes
+        mu = resp.get("memory_update") if remember and not resp.get("parent_alert") else None
         if mu:
             try:
                 db.update_ai_memory(self.child_id, last_topic=str(mu)[:200])

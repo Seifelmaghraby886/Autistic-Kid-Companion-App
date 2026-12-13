@@ -11,8 +11,8 @@ from pathlib import Path
 
 
 SAMPLE_RATE = 44100
-_active_thread = None
-_stop_flag = threading.Event()
+_play_lock = threading.Lock()
+_stop_flag = threading.Event()      # replaced for every sound, so a stopped one stays stopped
 
 
 def _ensure_pygame():
@@ -28,12 +28,11 @@ def _ensure_pygame():
 
 def stop_sound():
     """Stop any currently playing sound."""
-    global _active_thread
-    _stop_flag.set()
     try:
-        import pygame
         from audio.audio_manager import get_audio
-        get_audio().stop_ambient()      # ambient only — Wanees's voice keeps going
+        with _play_lock:
+            _stop_flag.set()
+            get_audio().stop_ambient()      # ambient only — Wanees's voice keeps going
     except Exception:
         pass
 
@@ -160,7 +159,7 @@ GENERATORS = {
 
 def play_sound(key, volume=0.5, loop=True):
     """Play a procedurally-generated sound. Returns True if playing."""
-    global _active_thread
+    global _stop_flag
     if key not in GENERATORS:
         return False
 
@@ -171,13 +170,15 @@ def play_sound(key, volume=0.5, loop=True):
             return False            # music is off / quiet mode — nothing starts
     except Exception:
         pass
-    _stop_flag.clear()
 
     pg = _ensure_pygame()
     if not pg:
         return False
 
     name, _, gen_fn = GENERATORS[key]
+    with _play_lock:
+        _stop_flag.set()
+        stopped = _stop_flag = threading.Event()
 
     def _player():
         """Render one buffer and loop it seamlessly on the ambient channel."""
@@ -194,18 +195,14 @@ def play_sound(key, volume=0.5, loop=True):
             # Level, mute and ducking-under-speech are the manager's job.
             # the caller's volume is a live gain on the channel, so a volume
             # slider never has to restart (and re-render) the sound
-            if not mgr.play_ambient(sound, gain=min(1.0, volume * 2.0),
-                                    loops=-1 if loop else 0):
-                return                         # music is off / quiet mode
-            while mgr.ambient_busy() and not _stop_flag.is_set():
-                time.sleep(0.1)
-            if _stop_flag.is_set():
-                mgr.stop_ambient()
+            with _play_lock:
+                if not stopped.is_set():       # stopped or replaced while rendering
+                    mgr.play_ambient(sound, gain=min(1.0, volume * 2.0),
+                                     loops=-1 if loop else 0)
         except Exception as e:
             print(f"[sound player error: {e}]")
 
-    _active_thread = threading.Thread(target=_player, daemon=True)
-    _active_thread.start()
+    threading.Thread(target=_player, daemon=True).start()
     return True
 
 

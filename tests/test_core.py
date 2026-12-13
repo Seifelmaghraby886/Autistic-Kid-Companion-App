@@ -181,6 +181,41 @@ class AudioTests(unittest.TestCase):
         self.a.stop_all()
 
 
+class SoundGardenTests(unittest.TestCase):
+    def test_a_stopped_or_replaced_sound_never_starts(self):
+        import time as _t
+        from unittest import mock
+        import numpy as np
+        from audio import sound_garden as sg
+        from audio.audio_manager import get_audio
+        mgr = get_audio()
+        if not mgr.ensure_ready():
+            self.skipTest("no audio device")
+
+        def render(value, delay):
+            def gen(*_a):
+                _t.sleep(delay)
+                return np.full((sg.SAMPLE_RATE * 10, 2), value, np.int16)
+            return ("", "", gen)
+        played = []
+
+        def spy(sound, **_k):
+            import pygame
+            played.append(int(pygame.sndarray.array(sound)[sg.SAMPLE_RATE * 5][0]))
+            return True
+        with mock.patch.dict(sg.GENERATORS, {"slow": render(5, 0.5), "fast": render(9, 0)}), \
+                mock.patch.object(mgr, "ambient_allowed", return_value=True), \
+                mock.patch.object(mgr, "play_ambient", spy):
+            sg.play_sound("slow")
+            sg.stop_sound()
+            _t.sleep(1.0)
+            self.assertEqual(played, [])
+            sg.play_sound("slow")
+            sg.play_sound("fast")
+            _t.sleep(1.0)
+            self.assertEqual(played, [9])
+
+
 class PhraseCacheTests(unittest.TestCase):
     def test_roundtrip_and_keying(self):
         import os, tempfile
@@ -534,6 +569,21 @@ class LastingMemoryTests(unittest.TestCase):
         finally:
             undo()
 
+    def test_every_stored_fact_and_the_last_topic_reach_the_prompt(self):
+        from ai.prompt_builder import build_system_prompt
+        cid = make_child("en", "Full")
+        db.add_child_fact(cid, "His sister is called Mariam", source="parent")
+        for i in range(db.MAX_CHILD_FACTS - 1):
+            db.add_child_fact(cid, f"likes toy{i}")
+        db.update_ai_memory(cid, last_topic="talked about the swimming race")
+        p = build_system_prompt(db.get_child(cid), db.get_child_preferences(cid),
+                                db.get_ai_memory(cid), "calm", "home", "none")
+        facts = db.get_child_facts(cid)
+        self.assertEqual(len(facts), db.MAX_CHILD_FACTS)
+        for f in facts:
+            self.assertIn(f["fact"] + "\n", p)
+        self.assertIn("talked about the swimming race", p)
+
     def test_nothing_is_kept_when_memory_is_off_or_on_a_parent_alert(self):
         from ai import multi_provider as mp
         hist = [{"role": "user", "content": "x"}, {"role": "assistant", "content": "y"}]
@@ -832,6 +882,8 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(clean_transcript("[music]"), "")
         self.assertEqual(clean_transcript("ترجمة نانسي قنقر"), "")
         self.assertEqual(clean_transcript("Thanks for watching!"), "")
+        self.assertEqual(clean_transcript("نهايه الدرس"), "")
+        self.assertEqual(clean_transcript("زهقت في نهاية الدرس"), "زهقت في نهاية الدرس")
 
     def test_audio_is_trimmed_and_raised(self):
         import numpy as np
@@ -843,6 +895,18 @@ class ListeningTests(unittest.TestCase):
         out = np.frombuffer(prepare_audio(quiet.astype(np.int16).tobytes(), rate), np.int16)
         self.assertLess(len(out), len(quiet))                       # long silence trimmed
         self.assertGreater(np.abs(out).max(), 3000)                 # soft voice made louder
+
+
+class EgypTalkTests(unittest.TestCase):
+    def test_a_child_never_waits_for_the_model_to_load(self):
+        import time as _t
+        from unittest import mock
+        from speech import egyptalk
+        with mock.patch.object(egyptalk, "available", return_value=True), \
+                mock.patch.dict(egyptalk._proc, {"p": None}), egyptalk._lock:
+            t0 = _t.time()                      # the lock is held: model loading
+            self.assertEqual(egyptalk.transcribe("x.wav", {}, wait=False), "")
+            self.assertLess(_t.time() - t0, 0.5)
 
 
 class ParentQuestionTests(unittest.TestCase):

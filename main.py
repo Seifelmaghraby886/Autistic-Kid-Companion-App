@@ -689,6 +689,7 @@ class WaneesMainWindow(QMainWindow):
             "parent_hub": self._show_parent_hub,
             "robot_settings": self._show_robot_settings,
             "dev":        self.open_dev_console,
+            "test_lab":   self.open_test_lab,
             "exit":       self.close,
         }
         fn = nav_map.get(destination)
@@ -699,6 +700,11 @@ class WaneesMainWindow(QMainWindow):
             pass
         if fn:
             fn()
+
+    def open_test_lab(self):
+        """Test Lab: try every speech, AI and voice engine; pick what the app uses."""
+        from ui.test_lab import open_lab
+        open_lab(self._child_id)
 
     def open_dev_console(self):
         """Developer console: every error and step, live (Ctrl+Shift+D)."""
@@ -1257,6 +1263,11 @@ class WaneesMainWindow(QMainWindow):
 
     def closeEvent(self, event):
         self._states.shutting_down()
+        try:
+            from speech import egyptalk
+            egyptalk.shutdown()             # stop the offline recogniser's helper process
+        except Exception:
+            pass
         if self._companion is not None:
             self._companion.stop()
         try:
@@ -1390,6 +1401,14 @@ def main():
         _dev_shortcut = QShortcut(QKeySequence("Ctrl+Shift+D"), window)
         _dev_shortcut.setContext(Qt.ApplicationShortcut)
         _dev_shortcut.activated.connect(window.open_dev_console)
+        _lab_shortcut = QShortcut(QKeySequence("Ctrl+Shift+T"), window)
+        _lab_shortcut.setContext(Qt.ApplicationShortcut)
+        _lab_shortcut.activated.connect(window.open_test_lab)
+        # the offline Egyptian recogniser takes ~45 s to load: start it now
+        from speech.stt_engine import _cfg as _stt_cfg, stt_order
+        if "egyptalk" in stt_order("ar"):
+            from speech import egyptalk
+            egyptalk.preload(_stt_cfg())
         if is_dev_mode():
             QTimer.singleShot(500, window.open_dev_console)
     except Exception as e:

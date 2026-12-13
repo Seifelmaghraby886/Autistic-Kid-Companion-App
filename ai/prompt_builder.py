@@ -98,7 +98,7 @@ def build_system_prompt(child, prefs, memory, current_emotion,
         import database.db_manager as _db
         from core.child_questions import describe_for_prompt
         details = describe_for_prompt(_db.get_child_details(child_id)) if child_id else ""
-        rows = _db.get_child_facts(child_id, limit=15) if child_id else []
+        rows = _db.get_child_facts(child_id) if child_id else []
     except Exception:
         details, rows = "", []
     facts = "\n".join(f"  • {r['fact']}" for r in rows) or "  • nothing yet"
@@ -206,10 +206,12 @@ above, and anything you are not sure about. Most replies have "remember":"".""".
     except Exception:
         session_ctx = ""
     plan = _today_plan(child_id, now)
+    last_topic = (memory.get("last_topic") or "").strip()[:200]
 
     volatile = (f"Time: {now.strftime('%A %H:%M')}.\n"
                 f"{name}'s mood seems: {current_emotion}. Screen: {current_mode}.\n"
                 f"This session so far: {session_ctx or 'just started'}.\n"
+                f"Note from your last conversation: {last_topic or 'none'}\n"
                 f"Today for {name}:\n{plan or '  • nothing planned'}\n"
                 "Refer to today's plans when it fits: remind about what is coming up, "
                 "and ask how things that already happened went.")
