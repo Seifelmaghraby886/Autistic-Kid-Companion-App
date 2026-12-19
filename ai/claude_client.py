@@ -9,7 +9,10 @@ callers fall through to the next provider.
 
 from core.provider_control import enabled_in
 
-DEFAULT_MODEL = "claude-opus-5-5"
+# Claude Haiku 5.5: fast, low-cost, good at following the child-safety rules.
+# Sonnet 5.5 is the recommended choice for the parent's report (REPORT_MODEL).
+DEFAULT_MODEL = "claude-haiku-5-5"
+REPORT_MODEL = "claude-sonnet-5-5"
 
 # Text that splits a system prompt into a stable, cacheable part (persona,
 # rules, the parent's profile of the child) and a part that changes every
@@ -48,7 +51,7 @@ def complete(system, messages, cfg, effort="low", max_tokens=2048, timeout=45.0)
     """Send a conversation to Claude and return the reply text.
 
     effort: "low" for live chat (fast replies), "medium"/"high" for the
-    parent summary. Thinking is always on for Claude Opus 5.5; effort sets
+    parent summary. Thinking is adaptive (on by default) and effort sets
     how much. Returns None if Claude is unavailable or declined to answer.
     """
     if not available(cfg):
@@ -56,18 +59,25 @@ def complete(system, messages, cfg, effort="low", max_tokens=2048, timeout=45.0)
     import anthropic
     client = anthropic.Anthropic(api_key=cfg["anthropic_api_key"].strip(),
                                  timeout=timeout, max_retries=1)
+    model = _model(cfg)
+    params = dict(
+        model=model,
+        max_tokens=max_tokens,
+        system=_system_blocks(system),
+        messages=messages,
+        output_config={"effort": effort},
+    )
     try:
-        response = client.beta.messages.create(
-            model=_model(cfg),
-            max_tokens=max_tokens,
-            system=_system_blocks(system),
-            messages=messages,
-            output_config={"effort": effort},
-            # If a safety classifier declines, the API retries on a
-            # fallback model inside the same call.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
+        if model.startswith("claude-haiku"):
+            # Claude Haiku 5.5 has no server-side refusal fallback: a refusal
+            # is handled below (None -> next provider in the chain).
+            response = client.messages.create(**params)
+        else:
+            # Opus / Sonnet: if a safety classifier declines, the API retries
+            # on a fallback model inside the same call.
+            response = client.beta.messages.create(
+                **params, betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default")
     except anthropic.RateLimitError as e:
         raise ClaudeRateLimited(str(e))
 

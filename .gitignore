@@ -74,3 +74,6 @@ data/voice_samples/
 tools/gemini_tts_lab/samples/
 tools/gemini_tts_lab/.env
 tools/gemini_tts_lab/run_*.log
+
+# database backups (contain child data)
+database/backups/

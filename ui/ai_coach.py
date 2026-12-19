@@ -34,11 +34,6 @@ class CoachWorker(QObject):
                 cfg = json.load(f)
                 from core.secrets import merge_secrets
                 merge_secrets(cfg)      # API keys live in .env
-            api_key = cfg.get("gemini_api_key", "").strip()
-            model_name = cfg.get("gemini_model", "gemini-2.0-flash")
-            if not api_key:
-                self._fallback()
-                return
 
             child = db.get_child(self._child_id) or {}
             prefs = db.get_child_preferences(self._child_id)
@@ -47,9 +42,6 @@ class CoachWorker(QObject):
             age = child.get("age", 7)
 
             lang_names = {"en": "English", "ar": "Egyptian Arabic", "de": "German"}
-
-            import google.generativeai as genai
-            genai.configure(api_key=api_key)
 
             prompt = f"""You are an autism support coach.
 
@@ -74,9 +66,13 @@ Return ONLY a JSON array with 3 objects, each having "title" and "description" f
 Example: [{{"title": "Deep breaths", "description": "Take 5 slow breaths counting in your head"}}, ...]
 NO markdown, NO explanation, JUST the JSON array."""
 
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content(prompt)
-            raw = response.text.strip()
+            # through the provider chain, so only child-safe providers see
+            # the child's profile (Claude / Groq / OpenAI; Gemini is off)
+            from ai.multi_provider import generate_text
+            raw = (generate_text(prompt) or "").strip()
+            if not raw:
+                self._fallback()
+                return
             import re
             raw = re.sub(r'```(?:json)?', '', raw).strip()
             match = re.search(r'\[.*\]', raw, re.DOTALL)

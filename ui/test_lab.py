@@ -44,7 +44,7 @@ AI_PROVIDERS = {        # provider -> (label, config key of its model, model sug
 }
 TTS_ENGINES = [         # (key, label)
     ("eleven_turbo_v2_5", "ElevenLabs Turbo v2.5 (fast)"),
-    ("eleven_flash_v2_5", "ElevenLabs Flash v2.5 (fastest)"),
+    ("eleven_flash_v2_5", "ElevenLabs Flash v2.5 (best Egyptian, recommended)"),
     ("eleven_multilingual_v2", "ElevenLabs Multilingual v2"),
     ("eleven_v3", "ElevenLabs v3 (acts emotions, slow)"),
     ("edge", "Microsoft edge-tts (free)"),
@@ -513,7 +513,7 @@ class VoiceTab(QWidget):
         row.addWidget(self.voice, 1)
         lay.addLayout(row)
         self.engine.currentIndexChanged.connect(self._fill_voices)
-        live = cfg.get("elevenlabs_live_model", "eleven_turbo_v2_5")
+        live = cfg.get("elevenlabs_live_model", "eleven_flash_v2_5")
         start = "edge" if cfg.get("tts_preferred") == "edge" else live
         self.engine.setCurrentIndex(max(0, self.engine.findData(start)))
         self._fill_voices()
@@ -639,7 +639,7 @@ class TestLab(QWidget):
                              if _has_key(cfg, p)), None)
                 model += f" (no key — really answered by {real})" if real else " (no key!)"
             voice = ("edge-tts" if cfg.get("tts_preferred") == "edge"
-                     else cfg.get("elevenlabs_live_model", "eleven_turbo_v2_5"))
+                     else cfg.get("elevenlabs_live_model", "eleven_flash_v2_5"))
             self.summary.setText(f"The app uses now →  listening: {' → '.join(stt_order('ar'))}   ·   "
                                  f"thinking: {prov} / {model}   ·   voice: {voice}")
         except Exception as e:

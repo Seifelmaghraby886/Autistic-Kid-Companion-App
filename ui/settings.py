@@ -230,10 +230,9 @@ class SettingsScreen(QWidget):
             "🧡 Anthropic Claude (most empathetic)",
             "anthropic_api_key",
             "https://console.anthropic.com/settings/keys",
-            "$5 free trial then paid · best for kindness",
+            "Paid · Haiku 5.5 $0.10/$0.50 per 1M tokens · best for kindness",
             "anthropic_model",
-            ["claude-3-5-haiku-20241022", "claude-3-5-sonnet-20241022",
-             "claude-3-opus-20240229"],
+            ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"],
         ))
 
         # ── OpenAI

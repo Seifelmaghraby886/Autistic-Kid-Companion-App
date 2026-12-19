@@ -97,10 +97,10 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
     # Parent switch: with cloud AI off nothing the child says leaves the robot.
     if not db.get_robot_prefs(child_id).get("cloud_ai_enabled", True):
         from ai.local_companion import reply as local_reply
-        return OutputSafetyFilter.check(local_reply(safe_msg, child), lang)
+        return OutputSafetyFilter.check(local_reply(safe_msg, child), lang, safe_msg)
 
     cfg = _load_config()
-    provider = cfg.get("ai_provider", "gemini").lower()
+    provider = cfg.get("ai_provider", "anthropic").lower()
     system_prompt = build_system_prompt(child, prefs, memory,
                                         current_emotion, current_mode, current_activity)
 
@@ -113,17 +113,8 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
     if cached:
         return cached
 
-    # Provider chain — try active first, then fall back through free providers
-    chain_priority = {
-        "gemini":    [_call_gemini,    _call_groq,     _call_cerebras, _call_openrouter, _call_anthropic, _call_openai, _call_ollama],
-        "groq":      [_call_groq,      _call_cerebras, _call_gemini,   _call_openrouter, _call_anthropic, _call_openai, _call_ollama],
-        "cerebras":  [_call_cerebras,  _call_groq,     _call_gemini,   _call_openrouter, _call_anthropic, _call_openai, _call_ollama],
-        "openrouter":[_call_openrouter,_call_groq,     _call_cerebras, _call_gemini,     _call_anthropic, _call_openai, _call_ollama],
-        "anthropic": [_call_anthropic, _call_groq,     _call_cerebras, _call_gemini,     _call_openrouter, _call_openai, _call_ollama],
-        "openai":    [_call_openai,    _call_groq,     _call_cerebras, _call_gemini,     _call_openrouter, _call_anthropic, _call_ollama],
-        "ollama":    [_call_ollama,    _call_groq,     _call_cerebras, _call_gemini,     _call_openrouter, _call_anthropic, _call_openai],
-    }
-    chain = chain_priority.get(provider, chain_priority["groq"])
+    # looked up by name at call time (so tests / the Test Lab can swap one)
+    chain = [globals()["_call_" + name] for name in provider_chain(provider)]
 
     last_error = None
     for fn in chain:
@@ -151,7 +142,7 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
                     _log(f"AI: {fn.__name__.replace('_call_', '')} answered in {time.time() - _t0:.1f}s")
                 except Exception:
                     pass
-                result = OutputSafetyFilter.check(result, lang)
+                result = OutputSafetyFilter.check(result, lang, safe_msg)
                 # Polish to Egyptian if Arabic
                 if lang == "ar":
                     try:
@@ -202,9 +193,27 @@ def get_wanees_response(user_message, child_id, current_emotion="neutral",
     # No provider reachable — answer locally instead of repeating one line.
     try:
         from ai.local_companion import reply as local_reply
-        return OutputSafetyFilter.check(local_reply(safe_msg, child), lang)
+        return OutputSafetyFilter.check(local_reply(safe_msg, child), lang, safe_msg)
     except Exception:
         return OFFLINE_RESPONSES.get(lang, OFFLINE_RESPONSES["en"])
+
+
+# Recommended order (reports/WANEES AI technology stack.md): Claude Haiku 5.5,
+# then Groq (zero-data-retention on), then OpenAI, then a local model. The
+# restricted providers come last and are skipped by enabled_in() unless the
+# developer allowed them.
+CHILD_SAFE_ORDER = ["anthropic", "groq", "openai", "ollama"]
+RESTRICTED_ORDER = ["cerebras", "gemini", "openrouter"]
+
+
+def provider_chain(active: str = "anthropic") -> list:
+    """Order in which providers are tried: the chosen one first, then the
+    child-safe ones, then the restricted ones (which are normally off)."""
+    order = CHILD_SAFE_ORDER + RESTRICTED_ORDER
+    active = (active or "").lower()
+    if active in order:
+        order = [active] + [p for p in order if p != active]
+    return order
 
 
 def _remember_fact(child_id, result):
@@ -625,12 +634,9 @@ def generate_text(prompt: str, system: str = "", json_mode: bool = False,
                   max_tokens: int = 1024) -> str:
     """Generic AI text generation with provider fallback. Used by all features."""
     cfg = _load_config()
-    provider = cfg.get("ai_provider", "groq").lower()
+    provider = cfg.get("ai_provider", "anthropic").lower()
 
-    chain = ["groq", "cerebras", "gemini", "openrouter", "anthropic", "openai"]
-    if provider in chain:
-        chain.remove(provider)
-        chain.insert(0, provider)
+    chain = [p for p in provider_chain(provider) if p != "ollama"]
 
     for prov in chain:
         try:

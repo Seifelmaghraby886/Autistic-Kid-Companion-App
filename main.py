@@ -622,6 +622,7 @@ class WaneesMainWindow(QMainWindow):
 
     def _show_shell(self):
         """Wanees OS home — voice-first, hands-free. The default screen."""
+        self._ask_guardian_consent()
         engine = self._ensure_conversation()
         self._ensure_companion()
         self._ensure_emotion_monitor()
@@ -638,6 +639,22 @@ class WaneesMainWindow(QMainWindow):
         # The shell self-starts the engine once it is on screen and settled,
         # so Wanees never begins greeting/listening on top of another screen.
         self._safe_navigate(make)
+
+    def _ask_guardian_consent(self):
+        """Privacy switches start OFF: once per child, the parent chooses what
+        Wanees may do (ui/consent_dialog.py) before any engine starts."""
+        try:
+            from ui.consent_dialog import ConsentDialog, needs_consent
+            from PySide6.QtGui import QGuiApplication
+            if (QGuiApplication.platformName() == "offscreen"
+                    or not needs_consent(self._child_id)):
+                return
+            # only a parent may answer: ask for the PIN first (if one is set)
+            if not self._parent_pin_ok():
+                return
+            ConsentDialog(self._child_id, self).exec()
+        except Exception:
+            traceback.print_exc()
 
     def _show_dashboard(self):
         def make():

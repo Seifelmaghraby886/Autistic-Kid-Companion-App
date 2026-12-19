@@ -98,7 +98,14 @@ ELEVEN_MOOD_TAG = {
     "sad":       "[sad]",
 }
 EXPRESSIVE_MODEL = "eleven_v3"
-LIVE_MODEL = "eleven_turbo_v2_5"     # fast enough for a conversation
+# Live replies: Flash v2.5 with the language code set. Round-trip test
+# 2026-12-19 (ElevenLabs -> EgypTalk transcription, 8 Egyptian sentences,
+# qa_logs/eleven_egyptian_roundtrip.log): Flash+ar 0.7% character errors at
+# 0.60 s, Multilingual v2 1.3% at 0.74 s, Turbo v2.5 2.2% at 0.52 s (it
+# misread "ستة"). Flash also costs half the credits per character.
+LIVE_MODEL = "eleven_flash_v2_5"
+# models that accept "language_code" (forces Arabic / English / German reading)
+_LANG_CODE_MODELS = ("eleven_flash_v2_5", "eleven_turbo_v2_5")
 
 
 def mood_for(expression: str) -> str:
@@ -212,6 +219,10 @@ def speak(text: str, child_id: int = None, style: str = "soft", blocking: bool =
         pass
     from core.audio_tags import strip_audio_tags
     tagged = _clean_speech_text(text)          # may hold "[gasps]"-style tags
+    # Egyptian Arabic made easy to read aloud: numbers as Egyptian words,
+    # Egyptian spelling, no symbols (speech/arabic_speech_text.py).
+    from speech.arabic_speech_text import speakable_arabic
+    tagged = speakable_arabic(tagged)
     text = strip_audio_tags(tagged)
     if not text:
         return
@@ -286,9 +297,9 @@ def _do_speak(text, voice, rate, pitch="+0Hz", mood=None, acted=False, tagged=No
     if not _tts_lock.acquire(blocking=False):
         return
     try:
-        # Use ElevenLabs whenever an API key is present — far better Egyptian
-        # Arabic and English-inside-Arabic than edge-tts. A parent can force
-        # edge-tts only by setting "tts_preferred": "edge" in app_config.json.
+        # Order: acted take on disk -> cached phrase -> ElevenLabs (restricted:
+        # off unless the developer allows it) -> Azure -> edge-tts -> pyttsx3.
+        # "tts_preferred": "edge" in app_config.json keeps ElevenLabs off.
         cfg = _load_tts_config()
         tts_pref = cfg.get("tts_preferred", "auto")
         eleven_key = (cfg.get("elevenlabs_api_key") or "").strip()
@@ -358,6 +369,34 @@ def _do_speak(text, voice, rate, pitch="+0Hz", mood=None, acted=False, tagged=No
                 # in the next sentence — rest for 30 minutes
                 if any(f"HTTP {c}" in msg for c in ("401", "402", "403", "429")):
                     _rest_eleven(30 * 60)
+
+        # Azure AI Speech (recommended voice: ar-EG Salma / en-US Ava /
+        # de-DE Katja, configurable). Skipped when no Azure key is set.
+        if enabled_in(cfg, "tts_azure"):
+            try:
+                from speech import azure_speech
+                if azure_speech.available(cfg):
+                    lang = (voice or "en").split("-")[0]
+                    az_voice = "azure:" + azure_speech.voice_for(lang, cfg)
+                    mp3_path = (phrase_cache.get(text, az_voice, rate_key)
+                                or phrase_cache.get(text, az_voice, plain_rate))
+                    if mp3_path:
+                        _play_with_pygame(mp3_path)
+                        return
+                    audio = azure_speech.synthesize(text, lang, cfg, rate=rate,
+                                                    pitch=pitch)
+                    if audio:
+                        import tempfile
+                        tmp = tempfile.NamedTemporaryFile(suffix=".mp3", delete=False)
+                        tmp.write(audio)
+                        tmp.close()
+                        phrase_cache.put(tmp.name, text, az_voice, rate_key)
+                        _play_with_pygame(tmp.name)
+                        try: os.unlink(tmp.name)
+                        except Exception: pass
+                        return
+            except Exception as e:
+                print(f"[Azure TTS failed: {e}, falling back to edge-tts]")
 
         # edge-tts
         if enabled_in(cfg, "tts_edge"):
@@ -496,6 +535,18 @@ def _generate_elevenlabs_mp3(text, api_key, cfg, stability=0.55):
         # Default voice
         voice_id = "EXAVITQu4vr4xnSDxMaL"
     model_id = cfg.get("elevenlabs_model", "eleven_multilingual_v2")
+    body = {
+        "text": text,
+        "model_id": model_id,
+        "voice_settings": {
+            "stability": stability,
+            "similarity_boost": 0.85,
+            "style": 0.40,
+            "use_speaker_boost": True,
+        },
+    }
+    if model_id in _LANG_CODE_MODELS:
+        body["language_code"] = _detect_text_language(text)
     resp = requests.post(
         f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
         headers={
@@ -503,16 +554,7 @@ def _generate_elevenlabs_mp3(text, api_key, cfg, stability=0.55):
             "Content-Type": "application/json",
             "Accept": "audio/mpeg",
         },
-        json={
-            "text": text,
-            "model_id": model_id,
-            "voice_settings": {
-                "stability": stability,
-                "similarity_boost": 0.85,
-                "style": 0.40,
-                "use_speaker_boost": True,
-            },
-        },
+        json=body,
         timeout=12,
     )
     if resp.status_code != 200:

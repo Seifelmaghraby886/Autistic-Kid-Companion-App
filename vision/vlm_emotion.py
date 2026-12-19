@@ -1,7 +1,9 @@
 """
 Wanees VLM Emotion Detector
-Vision-Language Model analysis: rich descriptions beyond simple emotion labels.
-Uses Groq Llama-3.2-Vision (free) → Gemini Flash (free) fallback.
+Vision-Language Model analysis of visible facial EXPRESSION cues (not feelings).
+Uses the child-safe vision route in ai/multi_provider.generate_vision (Groq);
+Gemini is a restricted provider and is skipped unless the developer allows it.
+Off unless a parent switched "cloud image analysis" on.
 """
 
 import io
@@ -22,7 +24,10 @@ Output ONLY this JSON (no markdown, no explanation):
   "suggested_action": "1 sentence — what Wanees could do to help right now"
 }
 
-Be specific and clinical. Notice subtle cues like fatigue, tension, or distraction."""
+Describe only what is visible (smile, frown, eyes, posture). Do NOT claim to know what
+the child feels and do NOT diagnose: facial expressions of autistic children often do not
+match their feelings. Keep the wording kind and non-clinical, and set confidence low
+(0.3-0.6) unless the expression is very clear."""
 
 
 def _frame_to_jpeg_bytes(frame) -> bytes:

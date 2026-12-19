@@ -623,7 +623,10 @@ class VoiceMoodTests(unittest.TestCase):
         self._saved = (phrase_cache.CACHE_DIR, t._load_tts_config, t._play_with_pygame,
                        t._generate_edge_tts_mp3, t._generate_elevenlabs_mp3, t._do_speak)
         phrase_cache.CACHE_DIR = Path(tempfile.mkdtemp())
-        self.cfg = {"elevenlabs_api_key": "k", "elevenlabs_voice_id": "V1"}
+        # ElevenLabs is a restricted provider (terms: no under-18 users); these
+        # tests cover its code path with the developer override switched on.
+        self.cfg = {"elevenlabs_api_key": "k", "elevenlabs_voice_id": "V1",
+                    "dev_allow_restricted_providers": True}
         t._load_tts_config = lambda: dict(self.cfg)
         self.played, self.made, self.eleven = [], [], []
         t._play_with_pygame = lambda path: self.played.append(path)
@@ -676,7 +679,7 @@ class VoiceMoodTests(unittest.TestCase):
     def test_live_speech_uses_the_fast_elevenlabs_model(self):
         t = self.t
         t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
-        self.assertEqual(self.eleven, [("hello there", "eleven_turbo_v2_5", "V1")])
+        self.assertEqual(self.eleven, [("hello there", "eleven_flash_v2_5", "V1")])
         self.assertEqual(self.made, [])
         t._do_speak("hello there", "en-US-AndrewNeural", "-9%", "+8Hz", "happy", True)
         self.assertEqual(len(self.eleven), 1)                           # second time: from disk
@@ -685,7 +688,7 @@ class VoiceMoodTests(unittest.TestCase):
         t = self.t
         t._do_speak("You came", "en-US-AndrewNeural", "-9%", "+12Hz", "surprised", True,
                     "[gasps] You came")
-        self.assertEqual(self.eleven, [("You came", "eleven_turbo_v2_5", "V1")])   # fast: no tag
+        self.assertEqual(self.eleven, [("You came", "eleven_flash_v2_5", "V1")])   # fast: no tag
         self.cfg["live_acting"] = True
         t._do_speak("You came back", "en-US-AndrewNeural", "-9%", "+12Hz", "surprised", True,
                     "[gasps] You came back")
@@ -698,7 +701,7 @@ class VoiceMoodTests(unittest.TestCase):
     def test_lively_voice_off_uses_the_plain_model(self):
         t = self.t
         t._do_speak("hello there", "en-US-AndrewNeural", "-15%", "+0Hz", None, False)
-        self.assertEqual(self.eleven, [("hello there", "eleven_turbo_v2_5", "V1")])
+        self.assertEqual(self.eleven, [("hello there", "eleven_flash_v2_5", "V1")])
 
     def test_edge_preference_keeps_live_speech_on_the_free_voice(self):
         self.cfg["tts_preferred"] = "edge"

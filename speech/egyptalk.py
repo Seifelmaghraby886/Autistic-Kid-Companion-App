@@ -14,8 +14,18 @@ import subprocess
 import threading
 from pathlib import Path
 
-DEFAULT_PYTHON = r"C:\Users\Seif\wanees_asr_test\Scripts\python.exe"
-DEFAULT_MODEL = r"C:\Users\Seif\wanees_asr_test\models\asr-egyptian-nemo-v2.0.nemo"
+import os
+import sys
+
+# Where the separate NeMo environment lives. Override with the config keys
+# above or the environment variables WANEES_ASR_PYTHON / WANEES_ASR_MODEL.
+# Default: ~/wanees_asr_test (Scripts/python.exe on Windows, bin/python on
+# Linux / the Raspberry Pi).
+_ASR_HOME = Path(os.environ.get("WANEES_ASR_HOME") or Path.home() / "wanees_asr_test")
+DEFAULT_PYTHON = os.environ.get("WANEES_ASR_PYTHON") or str(
+    _ASR_HOME / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python"))
+DEFAULT_MODEL = os.environ.get("WANEES_ASR_MODEL") or str(
+    _ASR_HOME / "models" / "asr-egyptian-nemo-v2.0.nemo")
 _WORKER = Path(__file__).with_name("egyptalk_worker.py")
 
 _lock = threading.Lock()

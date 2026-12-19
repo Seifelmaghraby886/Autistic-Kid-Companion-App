@@ -87,8 +87,37 @@ def _closes_leaked_connections(fn):
     return wrapper
 
 
+_PIN_ITERATIONS = 200_000
+
+
 def hash_pin(pin: str) -> str:
-    return hashlib.sha256(pin.encode()).hexdigest()
+    """Salted PBKDF2-SHA256: "pbkdf2$<iterations>$<salt hex>$<hash hex>".
+
+    A 4-digit PIN has only 10 000 values, so the hash mostly protects
+    against reuse of the same PIN elsewhere and against precomputed tables;
+    the salt makes each stored PIN unique.
+    """
+    import os as _os
+    salt = _os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", str(pin).encode(), salt, _PIN_ITERATIONS)
+    return f"pbkdf2${_PIN_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+def _pin_matches(stored: str, pin: str) -> bool:
+    """Check a PIN against a stored hash (new salted format or the old
+    unsalted SHA-256 one), in constant time."""
+    import hmac
+    stored = stored or ""
+    if stored.startswith("pbkdf2$"):
+        try:
+            _, iters, salt_hex, hash_hex = stored.split("$")
+            digest = hashlib.pbkdf2_hmac("sha256", str(pin).encode(),
+                                         bytes.fromhex(salt_hex), int(iters))
+            return hmac.compare_digest(digest.hex(), hash_hex)
+        except Exception:
+            return False
+    legacy = hashlib.sha256(str(pin).encode()).hexdigest()
+    return hmac.compare_digest(legacy, stored)
 
 
 def init_database():
@@ -327,8 +356,20 @@ def _m5_care_tables(conn):
     """)
 
 
+def _m6_history_indexes(conn):
+    """Indexes for the per-child history queries (chat / feelings by time)."""
+    tables = {r[0] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "chat_logs" in tables:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_logs_child_time "
+                     "ON chat_logs(child_id, timestamp)")
+    if "emotion_logs" in tables:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_emotion_logs_child_time "
+                     "ON emotion_logs(child_id, timestamp)")
+
+
 _MIGRATIONS = [_m1_rename_reply_column, _m2_robot_tables, _m3_default_voice,
-               _m4_child_facts, _m5_care_tables]
+               _m4_child_facts, _m5_care_tables, _m6_history_indexes]
 
 
 def _run_migrations(conn):
@@ -363,9 +404,16 @@ def verify_parent_pin(parent_id, pin):
         "SELECT pin_hash FROM parents WHERE parent_id=?", (parent_id,)
     ).fetchone()
     conn.close()
-    if row:
-        return row["pin_hash"] == hash_pin(pin)
-    return False
+    if not row or not _pin_matches(row["pin_hash"], pin):
+        return False
+    if not (row["pin_hash"] or "").startswith("pbkdf2$"):
+        # old unsalted hash: upgrade it now that the PIN is known to be right
+        conn = get_connection()
+        conn.execute("UPDATE parents SET pin_hash=? WHERE parent_id=?",
+                     (hash_pin(pin), parent_id))
+        conn.commit()
+        conn.close()
+    return True
 
 
 def get_all_parents():
@@ -762,12 +810,16 @@ DEFAULT_ROBOT_PREFS = {
     "animation_level": "normal",      # off | low | normal
     "interaction_speed": "normal",    # slow | normal
     "expressive_voice": True,         # voice follows the mood (livelier when happy)
-    # privacy — a parent must switch these on; nothing listens/watches before
-    "microphone_enabled": True, "hands_free_listening": True,
-    "camera_enabled": True, "emotion_observation": False,
-    "cloud_ai_enabled": True, "cloud_vision_enabled": False,
-    "remember_conversations": True,
+    # privacy — OFF until a parent agrees on the consent screen
+    # (ui/consent_dialog.py); nothing listens, watches, leaves the robot or
+    # is remembered before that.
+    "microphone_enabled": False, "hands_free_listening": True,
+    "camera_enabled": False, "emotion_observation": False,
+    "cloud_ai_enabled": False, "cloud_vision_enabled": False,
+    "remember_conversations": False,
     "memory_retention_days": 30,
+    "guardian_consent": "",           # ISO time the parent agreed ("" = not yet)
+    "consent_version": 0,
     # daily companionship — Wanees starts these conversations himself
     "checkins_enabled": True,
     "morning_checkin": "08:00",       # "What will you do today?" (window: 4 h)
@@ -938,6 +990,25 @@ def get_interactions(child_id, limit=100):
         (child_id, limit)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+def backup_database(dest_dir=None) -> str:
+    """Consistent copy of the live database (SQLite online backup API, safe
+    while the app is running). Returns the path of the copy."""
+    from datetime import datetime as _dt
+    dest_dir = Path(dest_dir or DB_PATH.parent / "backups")
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / f"wanees_{_dt.now().strftime('%Y%m%d_%H%M%S')}.db"
+    src = get_connection()
+    try:
+        out = sqlite3.connect(str(dest))
+        try:
+            src.backup(out)
+        finally:
+            out.close()
+    finally:
+        src.close()
+    return str(dest)
 
 
 def purge_old_history(child_id, days):
@@ -1217,11 +1288,12 @@ def get_day_activity(child_id, day):
 # excluded: its caller owns the connection it returns.
 for _name, _obj in list(globals().items()):
     if (isinstance(_obj, types.FunctionType) and _obj.__module__ == __name__
-            and _name not in ("get_connection", "hash_pin",
+            and _name not in ("get_connection", "hash_pin", "_pin_matches",
                               "_closes_leaked_connections",
                               "_adopt_legacy_database", "_run_migrations",
                               "_m1_rename_reply_column", "_m2_robot_tables",
                               "_m3_default_voice", "_m4_child_facts",
+                              "_m5_care_tables", "_m6_history_indexes",
                               "_fact_key")):
         globals()[_name] = _closes_leaked_connections(_obj)
 

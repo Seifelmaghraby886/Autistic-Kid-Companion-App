@@ -26,6 +26,9 @@ DEFAULT_PROVIDERS = {
     "ai_anthropic":   True,
     "ai_openai":      True,
     "ai_ollama":      False,
+    # Azure AI Speech (recommended stack) — needs AZURE_SPEECH_KEY/REGION in .env
+    "tts_azure":      True,
+    "stt_azure":      True,
     # Wanees's voice (TTS)
     "tts_elevenlabs": True,
     "tts_edge":       True,
@@ -58,8 +61,39 @@ def _save(cfg: dict) -> bool:
         return False
 
 
+# Providers whose terms do not allow a children's product, or that keep the
+# data they receive (see reports/WANEES AI technology stack.md):
+#   Gemini API (Google terms: no apps for under-18s), ElevenLabs (terms s.1(a):
+#   no under-18 users), Cerebras / OpenRouter free routes (no zero-retention
+#   guarantee), Google's free web speech endpoint (no data agreement).
+# They stay in the code for the developer's own tests, but are never used with
+# a child unless "dev_allow_restricted_providers" is true (all of them) or the
+# provider is named in "allowed_restricted_providers" (one by one), e.g.
+# ["tts_elevenlabs"]: only Wanees's own sentences (text) go to ElevenLabs.
+RESTRICTED_PROVIDERS = {
+    "ai_gemini":      "Gemini API terms forbid apps for under-18 users",
+    "ai_cerebras":    "no zero-data-retention guarantee on the free tier",
+    "ai_openrouter":  "free routes may log prompts; no zero-data-retention",
+    "tts_elevenlabs": "ElevenLabs terms s.1(a) forbid under-18 users",
+    "stt_elevenlabs": "ElevenLabs terms s.1(a) forbid under-18 users",
+    "stt_google":     "unofficial Google web-speech endpoint, no data agreement",
+}
+
+
+def restricted_allowed(cfg: dict) -> bool:
+    """True only when the developer explicitly allowed restricted providers."""
+    return bool((cfg or {}).get("dev_allow_restricted_providers", False))
+
+
 def enabled_in(cfg: dict, key: str) -> bool:
-    """Check a provider against an already-loaded config dict (no file read)."""
+    """Check a provider against an already-loaded config dict (no file read).
+
+    Restricted providers (RESTRICTED_PROVIDERS) count as off unless the
+    developer set dev_allow_restricted_providers.
+    """
+    if (key in RESTRICTED_PROVIDERS and not restricted_allowed(cfg)
+            and key not in ((cfg or {}).get("allowed_restricted_providers") or [])):
+        return False
     table = (cfg or {}).get("providers_enabled", {})
     return bool(table.get(key, DEFAULT_PROVIDERS.get(key, True)))
 

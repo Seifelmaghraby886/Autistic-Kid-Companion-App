@@ -182,7 +182,8 @@ def speech_probability(pcm16: bytes):
 
 
 STT_ENGINES = {          # key -> label shown to the parent/developer
-    "elevenlabs": "ElevenLabs Scribe (online, best accuracy)",
+    "azure":      "Azure Speech (online, needs AZURE_SPEECH_KEY)",
+    "elevenlabs": "ElevenLabs Scribe (online; restricted: not for under-18s)",
     "egyptalk":   "EgypTalk-ASR (offline, Egyptian, fast)",
     "whisper":    "Whisper (offline, slower)",
     "google":     "Google (online, free)",
@@ -194,9 +195,13 @@ def stt_order(lang: str) -> list:
     order = _cfg().get("stt_order")
     if isinstance(order, list) and order:
         return [e for e in order if e in STT_ENGINES]
+    # Recommended stack: Egyptian -> EgypTalk (offline) then Azure ar-EG;
+    # English / German -> Azure then Whisper (offline). The restricted
+    # engines (ElevenLabs, Google web speech) stay last and are skipped
+    # unless the developer allowed them (core/provider_control.py).
     if (lang or "").startswith("ar"):
-        return ["elevenlabs", "egyptalk", "whisper", "google"]
-    return ["google", "whisper", "elevenlabs"]
+        return ["egyptalk", "azure", "whisper", "elevenlabs", "google"]
+    return ["azure", "whisper", "google", "elevenlabs"]
 
 
 def _cfg() -> dict:
@@ -539,6 +544,10 @@ class STTWorker(QObject):
             model = options.get("scribe_model") or ({"scribe_v1": "scribe_v1",
                                                      "scribe_v2": "scribe_v2"}.get(engine))
             return self._try_elevenlabs(audio_path, model)
+        if engine == "azure":
+            if not is_enabled("stt_azure") and not options.get("force"):
+                return ""
+            return self._try_azure(audio_path)
         if engine == "egyptalk":
             if not is_enabled("stt_egyptalk") and not options.get("force"):
                 return ""
@@ -560,6 +569,15 @@ class STTWorker(QObject):
             return egyptalk.transcribe(audio_path, _cfg(), wait=wait)
         except Exception as e:
             _stt_log(f"EgypTalk STT failed: {e}")
+            return ""
+
+    def _try_azure(self, audio_path):
+        """Azure AI Speech REST (speech/azure_speech.py); "" without a key."""
+        try:
+            from speech import azure_speech
+            return azure_speech.transcribe(audio_path, self._lang, _cfg())
+        except Exception as e:
+            _stt_log(f"Azure STT failed: {e}")
             return ""
 
     def _try_google(self, audio_path):

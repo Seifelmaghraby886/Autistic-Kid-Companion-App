@@ -529,6 +529,8 @@ class ConversationEngine(QObject):
             try:
                 db.log_emotion(self.child_id, "distress", 0.9,
                                source="conversation", action="parent_alert")
+                # the parent needs to see WHAT was said, even with memory off
+                db.log_interaction(self.child_id, "parent_alert", user_text[:300])
             except Exception:
                 pass
 

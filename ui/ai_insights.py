@@ -35,8 +35,6 @@ class InsightWorker(QObject):
                 cfg = json.load(f)
                 from core.secrets import merge_secrets
                 merge_secrets(cfg)      # API keys live in .env
-            api_key = cfg.get("gemini_api_key", "").strip()
-            model_name = cfg.get("gemini_model", "gemini-2.0-flash")
 
             child = db.get_child(self._child_id) or {}
             prefs = db.get_child_preferences(self._child_id)
@@ -51,12 +49,6 @@ class InsightWorker(QObject):
             sources = Counter(e.get("source", "unknown") for e in emotions)
             source_summary = ", ".join(f"{k}: {v}" for k, v in sources.most_common(5))
 
-            if not api_key:
-                self._fallback(em_counts, len(sessions))
-                return
-
-            import google.generativeai as genai
-            genai.configure(api_key=api_key)
 
             prompt = f"""You are an autism support analytics expert reviewing a child's recent behavior data.
 
@@ -87,9 +79,12 @@ Be evidence-based, kind, and specific. Reference the actual data.
 DO NOT diagnose. DO NOT recommend medical treatment. ONLY parent-actionable suggestions.
 Return ONLY JSON, no markdown."""
 
-            model = genai.GenerativeModel(model_name)
-            response = model.generate_content(prompt)
-            raw = response.text.strip()
+            # through the provider chain (child-safe providers only)
+            from ai.multi_provider import generate_text
+            raw = (generate_text(prompt, json_mode=True) or "").strip()
+            if not raw:
+                self._fallback(em_counts, len(sessions))
+                return
             import re
             raw = re.sub(r'```(?:json)?', '', raw).strip()
             match = re.search(r'\{.*\}', raw, re.DOTALL)

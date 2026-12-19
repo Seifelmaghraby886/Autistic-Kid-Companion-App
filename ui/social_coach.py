@@ -89,7 +89,8 @@ Output ONLY valid JSON, no markdown."""
             except Exception as e:
                 print(f"[Groq social: {e}]")
 
-            if not result and cfg.get("gemini_api_key"):
+            from core.provider_control import enabled_in
+            if not result and cfg.get("gemini_api_key") and enabled_in(cfg, "ai_gemini"):
                 try:
                     import google.generativeai as genai
                     genai.configure(api_key=cfg["gemini_api_key"])

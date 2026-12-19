@@ -486,25 +486,28 @@ class LiveCameraScreen(QWidget):
         self.emotion_updated.emit(emotion)
 
         color = get_emotion_color(emotion)
+        # These are EXPRESSION cues, not feelings: a face is not a reliable
+        # sign of how an autistic child feels (and "neutral" is not "calm").
         ui_labels = {
-            "happy": "Happy 😊", "joy": "Happy 😊",
-            "neutral": "Calm 😌", "calm": "Calm 😌",
-            "sadness": "Sad 😢", "sad": "Sad 😢",
-            "fear": "Scared 😨", "scared": "Scared 😨",
-            "anger": "Upset 😤", "upset": "Upset 😤",
-            "surprise": "Surprised 😲", "surprised": "Surprised 😲",
+            "happy": "Smiling face 😊", "joy": "Smiling face 😊",
+            "neutral": "Neutral face 🙂", "calm": "Relaxed face 😌",
+            "sadness": "Face looks down 😟", "sad": "Face looks down 😟",
+            "fear": "Wide-eyed face 😮", "scared": "Wide-eyed face 😮",
+            "anger": "Tense face 😣", "upset": "Tense face 😣",
+            "surprise": "Surprised face 😲", "surprised": "Surprised face 😲",
         }
         label = ui_labels.get(emotion, emotion.title())
         self._emotion_name_lbl.setText(label)
         self._emotion_name_lbl.setStyleSheet(
             f"font-size: 18px; font-weight: 700; color: {color}; padding: 4px 0;"
         )
-        self._confidence_lbl.setText(f"Confidence: {confidence * 100:.1f}%")
+        self._confidence_lbl.setText(
+            f"Model certainty: {confidence * 100:.0f}% (a guess — low reliability)")
 
         # Update bars
         bar_map = {
             "happy": "happy", "joy": "happy",
-            "neutral": "calm", "calm": "calm",
+            "calm": "calm",
             "sadness": "sad", "sad": "sad",
             "fear": "scared", "scared": "scared",
             "anger": "upset", "upset": "upset",
@@ -535,50 +538,58 @@ class LiveCameraScreen(QWidget):
         lang = self._child_data.get("language", "en")
         child_name = self._child_data.get("name", "")
 
+        # Wanees never tells the child what they feel: it describes what it
+        # sees, asks, and leaves the answer to the child (words or cards).
+        name_en = f", {child_name}" if child_name else ""
+        name_ar = f" يا {child_name}" if child_name else ""
+        ask_en = "How do you feel? You can tell me or tap a feelings card."
+        ask_ar = "إنت حاسس بإيه؟ قولّي أو دوس على كارت المشاعر."
+        ask_de = "Wie fühlst du dich? Sag es mir oder tippe auf eine Gefühlskarte."
         reactions = {
             "en": {
-                "happy": f"You look so happy{', ' + child_name if child_name else ''}! That's wonderful! 😊",
-                "joy": f"You look so happy{', ' + child_name if child_name else ''}! That's wonderful! 😊",
-                "neutral": "You look calm and relaxed. That's great! 😌",
-                "calm": "You look calm and relaxed. That's great! 😌",
-                "sad": "I see you might be feeling sad. I'm right here with you. 💙",
-                "sadness": "I see you might be feeling sad. I'm right here with you. 💙",
-                "fear": "It's okay to feel scared. I'm here. Let's breathe together. 🌬️",
-                "scared": "It's okay to feel scared. I'm here. Let's breathe together. 🌬️",
-                "anger": "It's okay to feel upset. Let's take a slow breath. 🌿",
-                "upset": "It's okay to feel upset. Let's take a slow breath. 🌿",
-                "surprise": "Oh! Something surprised you? Are you okay? 😲",
-                "surprised": "Oh! Something surprised you? Are you okay? 😲",
+                "happy": f"I see a big smile{name_en}! 😊",
+                "joy": f"I see a big smile{name_en}! 😊",
+                "neutral": f"Hi{name_en}! I can see you. {ask_en}",
+                "calm": f"Your face looks relaxed. {ask_en}",
+                "sad": f"Your face looks a little down. {ask_en} I'm here. 💙",
+                "sadness": f"Your face looks a little down. {ask_en} I'm here. 💙",
+                "fear": f"Your eyes look wide. {ask_en} I'm right here. 🌬️",
+                "scared": f"Your eyes look wide. {ask_en} I'm right here. 🌬️",
+                "anger": f"Your face looks tense. {ask_en} 🌿",
+                "upset": f"Your face looks tense. {ask_en} 🌿",
+                "surprise": "Oh! Did something surprise you? 😲",
+                "surprised": "Oh! Did something surprise you? 😲",
             },
             "ar": {
-                "happy": f"أنت شايف مبسوط{' يا ' + child_name if child_name else ''}! ده جميل! 😊",
-                "joy": f"أنت شايف مبسوط{' يا ' + child_name if child_name else ''}! ده جميل! 😊",
-                "neutral": "شايفك هادي ومرتاح. كويس! 😌",
-                "calm": "شايفك هادي ومرتاح. كويس! 😌",
-                "sad": "شايفك زعلان شوية. أنا معاك. 💙",
-                "sadness": "شايفك زعلان شوية. أنا معاك. 💙",
-                "fear": "مفيش مشكلة. أنا جنبك. خلينا ناخد نفس سوا. 🌬️",
-                "scared": "مفيش مشكلة. أنا جنبك. خلينا ناخد نفس سوا. 🌬️",
-                "anger": "طبيعي تحس بغضب أحياناً. خد نفس معايا. 🌿",
-                "upset": "طبيعي تحس بغضب أحياناً. خد نفس معايا. 🌿",
-                "surprise": "اتفاجأت بحاجة؟ أنت كويس؟ 😲",
-                "surprised": "اتفاجأت بحاجة؟ أنت كويس؟ 😲",
+                "happy": f"شايف ضحكة حلوة{name_ar}! 😊",
+                "joy": f"شايف ضحكة حلوة{name_ar}! 😊",
+                "neutral": f"أهلاً{name_ar}! أنا شايفك. {ask_ar}",
+                "calm": f"وشك باين مرتاح. {ask_ar}",
+                "sad": f"وشك باين مش مبسوط أوي. {ask_ar} أنا معاك. 💙",
+                "sadness": f"وشك باين مش مبسوط أوي. {ask_ar} أنا معاك. 💙",
+                "fear": f"عينيك مفتوحة أوي. {ask_ar} أنا جنبك. 🌬️",
+                "scared": f"عينيك مفتوحة أوي. {ask_ar} أنا جنبك. 🌬️",
+                "anger": f"وشك باين متضايق شوية. {ask_ar} 🌿",
+                "upset": f"وشك باين متضايق شوية. {ask_ar} 🌿",
+                "surprise": "إيه ده! في حاجة فاجئتك؟ 😲",
+                "surprised": "إيه ده! في حاجة فاجئتك؟ 😲",
             },
             "de": {
-                "happy": f"Du siehst so glücklich aus{', ' + child_name if child_name else ''}! Das ist wunderbar! 😊",
-                "sad": "Ich sehe, du bist vielleicht traurig. Ich bin bei dir. 💙",
-                "sadness": "Ich sehe, du bist vielleicht traurig. Ich bin bei dir. 💙",
-                "fear": "Es ist okay, Angst zu haben. Ich bin hier. Lass uns zusammen atmen. 🌬️",
-                "scared": "Es ist okay, Angst zu haben. Ich bin hier. Lass uns zusammen atmen. 🌬️",
-                "anger": "Es ist okay, wütend zu sein. Lass uns langsam atmen. 🌿",
-                "neutral": "Du siehst ruhig aus. Gut! 😌",
+                "happy": f"Ich sehe ein großes Lächeln{name_en}! 😊",
+                "neutral": f"Hallo{name_en}! Ich sehe dich. {ask_de}",
+                "sad": f"Dein Gesicht sieht etwas bedrückt aus. {ask_de} Ich bin bei dir. 💙",
+                "sadness": f"Dein Gesicht sieht etwas bedrückt aus. {ask_de} Ich bin bei dir. 💙",
+                "fear": f"Deine Augen sind ganz groß. {ask_de} 🌬️",
+                "scared": f"Deine Augen sind ganz groß. {ask_de} 🌬️",
+                "anger": f"Dein Gesicht sieht angespannt aus. {ask_de} 🌿",
             }
         }
 
         lang_reactions = reactions.get(lang, reactions["en"])
-        msg = lang_reactions.get(emotion, f"I see you. You're doing great!")
+        msg = lang_reactions.get(emotion, lang_reactions.get("neutral", "I see you."))
         if conf < 0.60:
-            msg = "I can see your face but I'm not sure of the emotion yet..."
+            msg = {"ar": "أنا شايف وشك. " + ask_ar,
+                   "de": "Ich sehe dein Gesicht. " + ask_de}.get(lang, "I can see your face. " + ask_en)
         self._wanees_says_lbl.setText(msg)
 
     def _on_cam_error(self, msg: str):

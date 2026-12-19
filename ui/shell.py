@@ -46,8 +46,10 @@ _T = {
     "you_said": {"en": "You:  ",          "ar": "إنت:  "},
     "quiet":    {"en": "Quiet time. I am here.", "ar": "وقت هدوء. أنا هنا."},
     "grownup":  {"en": "📣  Calling a grown-up",  "ar": "📣  بننادي حد كبير"},
-    "mic_off":  {"en": "The microphone is off. Use the cards.",
-                 "ar": "الميكروفون مقفول. استخدم الكروت."},
+    "mic_off":  {"en": "The microphone is off. Use the cards. "
+                       "(Grown-ups: turn it on in Robot Settings.)",
+                 "ar": "الميكروفون مقفول. استخدم الكروت. "
+                       "(للكبار: شغّلوه من إعدادات الروبوت)"},
     "no_mic":   {"en": "I can't hear the microphone. Use the cards.",
                  "ar": "مش سامع الميكروفون. استخدم الكروت."},
     "hold":     {"en": "Grown-ups: press and hold", "ar": "للكبار: دوس وخليك دايس"},
