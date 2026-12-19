@@ -271,6 +271,14 @@ def preload_whisper(lang="ar"):
         pass
 
 
+NO_MICROPHONE = "no microphone found"
+
+# PortAudio's global Pa_Initialize/Pa_Terminate (PyAudio() / .terminate())
+# corrupt the heap when two capture threads overlap — a stale listener
+# shutting down while the next one starts. Serialize them.
+_PA_LOCK = threading.Lock()
+
+
 class STTWorker(QObject):
     """Records with automatic silence detection (VAD)."""
 
@@ -318,33 +326,51 @@ class STTWorker(QObject):
     def _capture_loop(self):
         try:
             import pyaudio
-            self._py_audio = pyaudio.PyAudio()
-            mic_id = None
-            if self._child_id:
-                try:
-                    settings = db.get_device_settings(self._child_id)
-                    if settings:
-                        stored = settings.get("microphone_id")
-                        if stored is not None and stored >= 0:
-                            mic_id = stored
-                except Exception:
-                    pass
+            with _PA_LOCK:   # PortAudio init/terminate are not thread-safe
+                self._py_audio = pyaudio.PyAudio()
+                mic_id = None
+                if self._child_id:
+                    try:
+                        settings = db.get_device_settings(self._child_id)
+                        if settings:
+                            stored = settings.get("microphone_id")
+                            if stored is not None and stored >= 0:
+                                mic_id = stored
+                    except Exception:
+                        pass
 
-            try:
-                self._stream = self._py_audio.open(
-                    format=pyaudio.paInt16,
-                    channels=1,
-                    rate=self._sample_rate,
-                    input=True,
-                    input_device_index=mic_id,
-                    frames_per_buffer=self._chunk_size,
-                )
-            except Exception:
-                self._stream = self._py_audio.open(
-                    format=pyaudio.paInt16, channels=1,
-                    rate=self._sample_rate, input=True,
-                    frames_per_buffer=self._chunk_size,
-                )
+                # PortAudio segfaults (uncatchable) when asked to open an input
+                # stream on a system with no input device — e.g. the Pi with the
+                # USB mic unplugged. Check first and fail softly instead.
+                if not any(
+                    self._py_audio.get_device_info_by_index(i).get("maxInputChannels", 0) > 0
+                    for i in range(self._py_audio.get_device_count())
+                ):
+                    self._py_audio.terminate()
+                    self._recording = False
+                    self.error_occurred.emit(NO_MICROPHONE)
+                    return
+                if mic_id is not None and (
+                    mic_id >= self._py_audio.get_device_count()
+                    or self._py_audio.get_device_info_by_index(mic_id).get("maxInputChannels", 0) <= 0
+                ):
+                    mic_id = None   # stored mic is gone / not an input — use the default
+
+                try:
+                    self._stream = self._py_audio.open(
+                        format=pyaudio.paInt16,
+                        channels=1,
+                        rate=self._sample_rate,
+                        input=True,
+                        input_device_index=mic_id,
+                        frames_per_buffer=self._chunk_size,
+                    )
+                except Exception:
+                    self._stream = self._py_audio.open(
+                        format=pyaudio.paInt16, channels=1,
+                        rate=self._sample_rate, input=True,
+                        frames_per_buffer=self._chunk_size,
+                    )
 
             # Calibrate to the room: sample the noise floor for ~0.45s BEFORE
             # telling the child to speak, then set the speech threshold just
@@ -431,15 +457,16 @@ class STTWorker(QObject):
                         break
 
             # Cleanup
-            try:
-                self._stream.stop_stream()
-                self._stream.close()
-            except Exception:
-                pass
-            try:
-                self._py_audio.terminate()
-            except Exception:
-                pass
+            with _PA_LOCK:
+                try:
+                    self._stream.stop_stream()
+                    self._stream.close()
+                except Exception:
+                    pass
+                try:
+                    self._py_audio.terminate()
+                except Exception:
+                    pass
 
             if self._frames and had_speech:
                 self._transcribe()
@@ -696,14 +723,15 @@ class STTWorker(QObject):
 def get_available_microphones():
     try:
         import pyaudio
-        pa = pyaudio.PyAudio()
-        mics = []
-        for i in range(pa.get_device_count()):
-            info = pa.get_device_info_by_index(i)
-            if info.get("maxInputChannels", 0) > 0:
-                name = info.get("name", f"Mic {i}")
-                mics.append((i, name))
-        pa.terminate()
+        with _PA_LOCK:
+            pa = pyaudio.PyAudio()
+            mics = []
+            for i in range(pa.get_device_count()):
+                info = pa.get_device_info_by_index(i)
+                if info.get("maxInputChannels", 0) > 0:
+                    name = info.get("name", f"Mic {i}")
+                    mics.append((i, name))
+            pa.terminate()
         return mics
     except Exception as e:
         print(f"[Mic enum error: {e}]")

@@ -240,7 +240,7 @@ class FirstThenScreen(QWidget):
         self._done_btn.setEnabled(False)
         # celebration flash on the reward panel
         self._then_panel.setStyleSheet("background: rgba(180,156,255,0.20); border-radius: 22px;")
-        QTimer.singleShot(1800, lambda: self._then_panel.setStyleSheet(""))
+        QTimer.singleShot(1800, self, lambda: self._then_panel.setStyleSheet(""))
         try:
             db.log_emotion(self._child_id, "happy", 0.9, source="first_then",
                            action_taken=f"completed:{f}->{t}")

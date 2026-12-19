@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QPushButton, QHBoxLayout,
     QFrame, QScrollArea, QMessageBox
 )
-from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, Signal
+from PySide6.QtCore import Qt, QTimer, QThread, QPropertyAnimation, QEasingCurve, Signal
 from PySide6.QtGui import QIcon, QFont, QColor
 
 from ui.styles import MAIN_STYLE, COLORS
@@ -1266,6 +1266,21 @@ class WaneesMainWindow(QMainWindow):
                     child.stop()
                 except Exception:
                     pass
+            # screens stop their camera / workers in closeEvent
+            old.close()
+            # Screens keep parentless QThreads (AI calls, camera, model load).
+            # Destroying one that is still running aborts the whole app (seen
+            # on the Pi: Start Camera, then Back), so ask it to quit and hold
+            # a reference until it finishes.
+            orphans = self.__dict__.setdefault("_orphan_threads", set())
+            for t in [v for v in vars(old).values() if isinstance(v, QThread)]:
+                try:
+                    if t.isRunning():
+                        t.quit()
+                        orphans.add(t)
+                        t.finished.connect(lambda t=t: orphans.discard(t))
+                except RuntimeError:
+                    pass   # C++ side already gone
             old.setParent(None)
             old.deleteLater()
         except Exception as e:

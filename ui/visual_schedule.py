@@ -357,7 +357,7 @@ class VisualScheduleScreen(QWidget):
             if sfx:
                 get_audio().play_sfx(sfx)
             from speech.tts_engine import speak
-            QTimer.singleShot(350, lambda: speak(line, self._child_id))
+            QTimer.singleShot(350, self, lambda: speak(line, self._child_id))
             if total and count == total:
                 from core.child_context import get_context
                 get_context().record_activity("schedule", "completed")

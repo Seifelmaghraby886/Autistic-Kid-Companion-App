@@ -763,7 +763,7 @@ class TalkScreen(QWidget):
             }}
             QPushButton:hover {{ background: rgba(56,184,176,0.30); }}
         """)
-        QTimer.singleShot(3000, lambda: self._state_lbl.setText("Ready to chat"))
+        QTimer.singleShot(3000, self, lambda: self._state_lbl.setText("Ready to chat"))
 
     def _on_transcription(self, text: str):
         self._listen_lbl.setText("")
@@ -774,7 +774,7 @@ class TalkScreen(QWidget):
             self._send_text()
         else:
             self._state_lbl.setText("Didn't catch that. Try again or type.")
-            QTimer.singleShot(2500, lambda: self._state_lbl.setText("Ready to chat"))
+            QTimer.singleShot(2500, self, lambda: self._state_lbl.setText("Ready to chat"))
 
     def _clear_chat(self):
         while self._chat_inner.count() > 1:

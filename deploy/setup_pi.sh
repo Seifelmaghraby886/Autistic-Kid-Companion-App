@@ -15,7 +15,7 @@ sudo apt-get update
 sudo apt-get install -y \
     python3-venv python3-dev build-essential \
     portaudio19-dev libasound2-dev \
-    espeak-ng \
+    espeak-ng flac \
     fonts-noto-color-emoji fonts-noto-core \
     libgl1 libxcb-cursor0 v4l-utils \
     python3-lgpio

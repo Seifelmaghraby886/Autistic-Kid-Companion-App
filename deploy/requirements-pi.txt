@@ -7,6 +7,7 @@ pygame>=2.6.0
 edge-tts>=7.3.1
 pyttsx3>=2.90
 faster-whisper>=1.0.0
+av<16  # faster-whisper 1.2 passes av.open(metadata_errors=), removed in av 16
 SpeechRecognition>=3.10.0
 PyAudio>=0.2.13
 sounddevice>=0.4.6
