@@ -1352,6 +1352,11 @@ def main():
         print("Wanees is already running — not starting a second copy.")
         return
 
+    # SDL (inside pygame) otherwise grabs SIGTERM/SIGINT and turns them into
+    # an SDL quit event we never read — the app then ignores pkill / systemd
+    # stop / reboot on the Pi. We install our own handlers below instead.
+    os.environ.setdefault("SDL_NO_SIGNAL_HANDLERS", "1")
+
     try:
         from core import platform_info
         from core.log import log
@@ -1440,6 +1445,20 @@ def main():
             print("[on-screen keyboard installed — kiosk mode]")
     except Exception as e:
         print(f"[Virtual keyboard skipped: {e}]")
+
+    # SIGTERM (systemd stop, reboot, pkill) / Ctrl+C -> close the window the
+    # normal way so closeEvent still saves today's session to memory. Python
+    # only runs signal handlers between bytecodes, so a cheap timer keeps
+    # waking the interpreter while Qt sits in its C++ event loop.
+    import signal
+    def _on_signal(*_):
+        window.close()
+        app.quit()
+    signal.signal(signal.SIGTERM, _on_signal)
+    signal.signal(signal.SIGINT, _on_signal)
+    _signal_tick = QTimer()
+    _signal_tick.timeout.connect(lambda: None)
+    _signal_tick.start(500)
 
     rc = app.exec()
 

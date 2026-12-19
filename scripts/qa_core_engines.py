@@ -17,12 +17,11 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Tests run against the real DB: use a child that exists right now.
+# A throwaway child, so the checks work on a fresh database (e.g. a new Pi)
+# and never touch a real child's stars or memory; deleted at the end.
 import database.db_manager as _db
-_kids = _db.get_all_children()
-if not _kids:
-    raise SystemExit("no child profiles in the database — create one first")
-TEST_CHILD = _kids[0]["child_id"]
+_db.init_database()
+TEST_CHILD = _db.create_child(None, "QA Test", 7)
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 app = QApplication.instance() or QApplication([])
@@ -124,8 +123,10 @@ check("providers: is_enabled returns bool",
 from core.child_context import ChildContext  # noqa: E402
 import database.db_manager as db  # noqa: E402
 
+CHILD = TEST_CHILD
+
 ctx = ChildContext()
-ctx.set_child(TEST_CHILD)
+ctx.set_child(CHILD)
 
 ctx.record_emotion("sad", source="test")
 ctx.record_emotion("sad", source="test")
@@ -142,7 +143,6 @@ check("context: summary mentions visit + activity",
 tok_before = ctx.tokens()
 ctx.award_tokens(2, "qa test")
 check("context: tokens awarded", ctx.tokens() == tok_before + 2)
-db.set_setting(f"tokens_{TEST_CHILD}", tok_before)  # restore
 
 # rule fallback: sad session must suggest calm
 dest, _t, _r = ctx._rule_suggestion()
@@ -168,38 +168,45 @@ if got:
 # prompt builder embeds the session context
 from ai.prompt_builder import build_system_prompt  # noqa: E402
 from core.child_context import get_context  # noqa: E402
-get_context().set_child(TEST_CHILD)
+get_context().set_child(CHILD)
 get_context().record_activity("game:memory", "won")
 p = build_system_prompt({"name": "T", "age": 7, "language": "en"},
                         {}, {}, "happy", "chat", None)
 check("prompt: session context injected", "This session so far" in p and "game:memory" in p)
 
 # ── 7. cross-session memory consolidation ───────────────────────────
-mem_before = (db.get_ai_memory(TEST_CHILD) or {}).get("memory_summary") or ""
 ctx2 = ChildContext()
-ctx2.set_child(TEST_CHILD)
+ctx2.set_child(CHILD)
 ctx2.record_activity("game:memory", "won")
 ctx2.record_emotion("happy", "test")
 ctx2.consolidate_to_memory()
-mem_after = (db.get_ai_memory(TEST_CHILD) or {}).get("memory_summary") or ""
+mem_after = (db.get_ai_memory(CHILD) or {}).get("memory_summary") or ""
 check("memory: session digest persisted",
       "game:memory" in mem_after and "mood mostly" in mem_after,
       f"got {mem_after!r}")
 # prompt builder should surface it after restart-simulation
-p2 = build_system_prompt(db.get_child(TEST_CHILD) or {"name": "x", "age": 7},
-                         {}, db.get_ai_memory(TEST_CHILD) or {}, "calm", "chat", None)
+p2 = build_system_prompt(db.get_child(CHILD) or {"name": "x", "age": 7},
+                         {}, db.get_ai_memory(CHILD) or {}, "calm", "chat", None)
 check("memory: digest reaches the prompt", "game:memory" in p2)
-db.update_ai_memory(TEST_CHILD, memory_summary=mem_before)  # restore
 
 # ── 8. reduce-motion flag ────────────────────────────────────────────
 import ui.styles as styles
+import json
 styles._REDUCE_MOTION = None            # reset cache
-check("motion: default off", styles.reduce_motion() is False)
+_cfg = json.loads((ROOT / "config" / "app_config.json").read_text(encoding="utf-8"))
+check("motion: follows config",
+      styles.reduce_motion() is bool(_cfg.get("reduce_motion", False)))
 styles._REDUCE_MOTION = True            # simulate enabled
 from ui.animated_bg import MeshBackground
 mb = MeshBackground(None)
 check("motion: page background never animates", getattr(mb, "_timer", None) is None or not mb._timer.isActive())
 styles._REDUCE_MOTION = None            # reset for other tests
+
+db.delete_child(CHILD)
+_c = db.get_connection()
+_c.execute("DELETE FROM settings WHERE key=?", (f"tokens_{CHILD}",))
+_c.commit()
+_c.close()
 
 # ── summary ──────────────────────────────────────────────────────────
 print(f"\nPASS {PASS}  FAIL {FAIL}")

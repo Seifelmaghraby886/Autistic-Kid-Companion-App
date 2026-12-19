@@ -768,12 +768,15 @@ def update_ai_memory(child_id, **kwargs):
     sets = ", ".join(f"{k}=?" for k in kwargs)
     vals = list(kwargs.values()) + [child_id]
     conn = get_connection()
-    conn.execute(
-        "INSERT OR IGNORE INTO ai_memory (child_id) VALUES (?)", (child_id,)
-    )
-    conn.execute(f"UPDATE ai_memory SET {sets} WHERE child_id=?", vals)
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO ai_memory (child_id) VALUES (?)", (child_id,)
+        )
+        conn.execute(f"UPDATE ai_memory SET {sets} WHERE child_id=?", vals)
+        conn.commit()
+    finally:
+        # a failed write (e.g. unknown child_id) must not leave the DB locked
+        conn.close()
 
 
 # ─── App Settings ─────────────────────────────────────────────────────────────
